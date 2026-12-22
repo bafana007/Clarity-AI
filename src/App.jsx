@@ -106,7 +106,7 @@ function localAnalysis(text, project) {
 export default function App() {
   const [data, setData] = useState(loadData);
   const [user, setUser] = useState(null);
-  const [view, setView] = useState("workspace");
+  const [view, setView] = useState("landing");
   const [activeTab, setActiveTab] = useState("overview");
   const [noteText, setNoteText] = useState("");
   const [project, setProject] = useState("General");
@@ -410,7 +410,7 @@ export default function App() {
     { id: "projects", label: "Projects", icon: FolderKanban }
   ];
 
-  const sessionInitial = user ? (user.email?.slice(0, 1).toUpperCase() || "U") : "G";
+  const sessionInitial = user ? (user.email ? user.email.split("@")[0].slice(0, 2).toUpperCase() : "U") : null;
   const sessionLabel = user ? user.email : "Guest";
   const sessionStatus = user ? "Signed in" : "Local workspace";
   const sessionDropdown = sessionOpen ? (
@@ -426,14 +426,17 @@ export default function App() {
   ) : null;
 
   if (view === "landing") {
-    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("workspace")} />;
+    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} />;
   }
   if (view === "login") {
     return <Login onAuthenticated={() => setView("workspace")} />;
   }
+  if (!user) {
+    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("login")} />;
+  }
 
   function handleSignOut() {
-    firebaseSignOut(auth).catch(() => setNotice("Could not sign out. Try again."));
+    firebaseSignOut(auth).then(() => setView("landing")).catch(() => setNotice("Could not sign out. Try again."));
   }
 
   return (
@@ -458,7 +461,7 @@ export default function App() {
         <header className="topbar">
           <button className="mobile-menu icon-button" onClick={()=>setShowMobileNav(!showMobileNav)}><Menu size={19}/></button>
           <div className="breadcrumb">Workspace <span>/</span> <b>{navItems.find(n=>n.id===activeTab)?.label || "Projects"}</b></div>
-          <div className="top-actions"><div className="status-pill"><span className={`status-dot ${aiLive?"live":""}`}/>{aiLive?"AI connected":"Smart mode"}</div><button className="icon-button notification" onClick={()=>setActiveTab("tasks")}><Bell size={18}/>{dueToday.length>0&&<span className="notification-badge"/>}</button><div className="top-avatar" onClick={()=>setSessionOpen(!sessionOpen)}>{sessionInitial}</div>{sessionDropdown}</div>
+          <div className="top-actions"><div className="status-pill"><span className={`status-dot ${aiLive?"live":""}`}/>{aiLive?"AI connected":"Smart mode"}</div><button className="icon-button notification" onClick={()=>setActiveTab("tasks")}><Bell size={18}/>{dueToday.length>0&&<span className="notification-badge"/>}</button>{user&&<><div className="top-avatar" onClick={()=>setSessionOpen(!sessionOpen)}>{sessionInitial}</div>{sessionDropdown}</>}</div>
         </header>
 
         {activeTab === "overview" && <section className="page-content">
