@@ -119,6 +119,7 @@ export default function App() {
   const [imagePreview, setImagePreview] = useState("");
   const [imageBusy, setImageBusy] = useState(false);
   const [extractedImageText, setExtractedImageText] = useState("");
+  const [editingNoteId, setEditingNoteId] = useState(null);
   const recognitionRef = useRef(null);
   const imageInputRef = useRef(null);
   const syncing = useRef(false);
@@ -286,6 +287,13 @@ export default function App() {
     setExtractedImageText("");
     setNotice("");
   }
+  function editNote(note) {
+    setNoteText(note.content || "");
+    setProject(note.project || "General");
+    setEditingNoteId(note.id);
+    setShowComposer(true);
+    setActiveTab("notes");
+  }
   function openModal(type) {
     setModalValue("");
     setModal({type, title: type === "task" ? "Add task" : "New project"});
@@ -361,6 +369,25 @@ export default function App() {
       dueDate: a.dueDate || null, priority: ["high","medium","low"].includes(a.priority) ? a.priority : "medium",
       project: a.project || project, status: "todo", noteId: note.id
     }));
+    if (editingNoteId) {
+      const editTasks = (result.actions || []).map(a => ({
+        id: crypto.randomUUID(), title: a.title, owner: a.owner || "Unassigned",
+        dueDate: a.dueDate || null, priority: ["high","medium","low"].includes(a.priority) ? a.priority : "medium",
+        project: a.project || project, status: "todo", noteId: editingNoteId
+      }));
+      setData(prev => {
+        const notes = prev.notes.map(n => n.id === editingNoteId ? {
+          ...n, title: result.title || n.title, project, summary: result.summary || "", keyPoints: result.keyPoints || [], content: noteText, updatedAt: new Date().toISOString()
+        } : n);
+        const tasks = [...prev.tasks.filter(t => t.noteId !== editingNoteId), ...editTasks];
+        return { notes, tasks };
+      });
+      setLatest({ note: { id: editingNoteId, title: result.title || "", project, summary: result.summary || "", keyPoints: result.keyPoints || [], content: noteText }, tasks: editTasks });
+      setEditingNoteId(null);
+      setNoteText("");
+      setBusy(false);
+      return;
+    }
     setData(prev => ({ notes: [note, ...prev.notes], tasks: [...newTasks, ...prev.tasks] }));
     setLatest({ note, tasks: newTasks });
     setNoteText("");
@@ -426,7 +453,7 @@ export default function App() {
                 <button className="add-task-row" onClick={()=>{setActiveTab("tasks");setNotice("Use the Add task button to create a task.")}}><Plus size={16}/> Add a task</button>
               </div>
               <div className="section-heading notes-heading"><div><h2>Recent notes</h2><p>Your thoughts, now easier to find.</p></div><button className="text-button" onClick={()=>setActiveTab("notes")}>All notes <ArrowRight size={15}/></button></div>
-              <div className="recent-notes">{data.notes.slice(0,2).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length}/>)}</div>
+              <div className="recent-notes">{data.notes.slice(0,2).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length} onEdit={()=>editNote(n)}/>)}</div>
             </div>
             <aside className="right-column">
               <div className="assistant-card">
@@ -457,10 +484,10 @@ export default function App() {
               <div className="composer-controls"><label className="project-select"><FolderKanban size={15}/><select value={project} onChange={e=>setProject(e.target.value)}>{[...new Set(["General",...projects])].map(p=><option key={p}>{p}</option>)}</select><ChevronDown size={14}/></label>{speechSupported?<button type="button" className={`voice-button ${isListening?"recording":""}`} onClick={toggleVoiceInput} aria-pressed={isListening} aria-label={isListening?"Stop voice dictation":"Start voice dictation"} disabled={busy}>{isListening?<AudioLines size={16}/>:<Mic size={16}/>}<span>{isListening?"Stop recording":"Dictate note"}</span></button>:<span className="voice-unavailable" title="Try a browser that supports speech recognition">Voice input unavailable</span>}<button type="button" className="image-button" onClick={()=>imageInputRef.current.click()} disabled={busy||imageBusy} aria-label="Add image to note"><Image size={15}/> Add image</button><input ref={imageInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleImageChange} />{imageFile&&<button type="button" className="extract-button" disabled={imageBusy} onClick={extractImageText} aria-label="Extract text from image">{imageBusy?<><span className="spinner"/> Extracting...</>:<><Image size={15}/> Extract text from image</>}</button>}<span className="privacy-note"><Check size={13}/> Saved privately in this browser</span><button className="primary-button analyze-button" disabled={busy||!noteText.trim()}>{busy?<><span className="spinner"/> Thinking...</>:<><Sparkles size={16}/> Make sense of this <ArrowRight size={15}/></>}</button></div>
             </form>
             {notice&&<div className="notice"><Activity size={14}/>{notice}</div>}
-            {latest&&<div className="analysis-result"><div className="result-top"><div className="result-check"><Check size={16}/></div><div><strong>Note organised</strong><small>{latest.tasks.length} action {latest.tasks.length===1?"item":"items"} found and added to your task list</small></div></div><h3 className="result-main-task">{latest.note.title}</h3><p className="result-summary">{latest.note.summary}</p>{latest.tasks.length>0&&<div className="result-actions">{latest.tasks.map(t=><div key={t.id}><CheckCheck size={14}/><span>{t.title}</span><small>{t.owner} · {dateLabel(t.dueDate)}</small></div>)}</div>}</div>}
+            {latest&&<div className="analysis-result"><div className="result-top"><div className="result-check"><Check size={16}/></div><div><strong>Note organised</strong><small>{latest.tasks.length} action {latest.tasks.length===1?"item":"items"} found and added to your task list</small></div></div><h3 className="result-main-task">{latest.note.title}</h3>{latest.note.summary&&<ul className="summary-bullets">{latest.note.summary.split(/(?<=[.!?])\s+/).filter(Boolean).map((s,i)=><li key={i}>{s}</li>)}</ul>}{latest.tasks.length>0&&<div className="result-actions">{latest.tasks.map(t=><div key={t.id}><CheckCheck size={14}/><span>{t.title}</span><small>{t.owner} · {dateLabel(t.dueDate)}</small></div>)}</div>}</div>}
           </div>}
           <div className="library-toolbar"><div className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search your notes..."/></div><span className="result-count">{data.notes.length} notes</span></div>
-          <div className="notes-library">{data.notes.filter(n=>`${n.title} ${n.project} ${n.summary}`.toLowerCase().includes(query.toLowerCase())).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length} expanded onDelete={()=>setData(p=>({...p,notes:p.notes.filter(x=>x.id!==n.id),tasks:p.tasks.filter(t=>t.noteId!==n.id)}))}/>)}</div>
+          <div className="notes-library">{data.notes.filter(n=>`${n.title} ${n.project} ${n.summary}`.toLowerCase().includes(query.toLowerCase())).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length} expanded onDelete={()=>setData(p=>({...p,notes:p.notes.filter(x=>x.id!==n.id),tasks:p.tasks.filter(t=>t.noteId!==n.id)}))} onEdit={()=>editNote(n)}/>)}</div>
           {!data.notes.length&&<EmptyState icon={Inbox} title="Your notes library is empty" text="Add a note and let Clarity turn it into something actionable."/>}
         </section>}
 
@@ -499,7 +526,8 @@ function TaskRow({task,onToggle,onDelete,detailed=false}) {
   </div>
 }
 
-function NoteCard({note,taskCount,expanded=false,onDelete}) {
-  return <article className={`note-card ${expanded?"note-expanded":""}`}><div className="note-card-top"><div className="note-type-icon"><FileText size={17}/></div><span className="note-project">{note.project}</span><span className="note-date">{dateLabel(note.createdAt?.slice(0,10))}</span>{onDelete&&<button className="task-more" onClick={onDelete} aria-label="Delete note"><Trash2 size={15}/></button>}</div><h3>{note.title}</h3><p>{note.summary}</p>{expanded&&note.keyPoints?.length>0&&<div className="key-points">{note.keyPoints.slice(0,3).map((k,i)=><span key={i}><span/> {k}</span>)}</div>}<div className="note-card-bottom"><span><ListTodo size={13}/>{taskCount} action {taskCount===1?"item":"items"}</span><span className="note-open">Saved to library <Check size={13}/></span></div></article>
+function NoteCard({note,taskCount,expanded=false,onDelete,onEdit}) {
+  const bullets = note.summary ? note.summary.split(/(?<=[.!?])\s+/).filter(Boolean) : [];
+  return <article className={`note-card ${expanded?"note-expanded":""}`}><div className="note-card-top"><div className="note-type-icon"><FileText size={17}/></div><span className="note-project">{note.project}</span><span className="note-date">{dateLabel(note.createdAt?.slice(0,10))}</span>{onDelete&&<button className="task-more" onClick={onDelete} aria-label="Delete note"><Trash2 size={15}/></button>}{onEdit&&<button className="task-more" onClick={()=>onEdit(note)} aria-label="Edit note"><SquarePen size={14}/></button>}</div><h3>{note.title}</h3>{bullets.length>0?<ul className="summary-bullets">{bullets.map((s,i)=><li key={i}>{s}</li>)}</ul>:<p className="summary-bullets">{note.summary}</p>}{expanded&&note.keyPoints?.length>0&&<div className="key-points">{note.keyPoints.slice(0,3).map((k,i)=><span key={i}><span/> {k}</span>)}</div>}<div className="note-card-bottom"><span><ListTodo size={13}/>{taskCount} action {taskCount===1?"item":"items"}</span><span className="note-open">Saved to library <Check size={13}/></span></div></article>
 }
 function EmptyState({icon:Icon,title,text}) { return <div className="empty-state"><div><Icon size={21}/></div><strong>{title}</strong><p>{text}</p></div> }

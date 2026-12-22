@@ -140,3 +140,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .modal-confirm{background:linear-gradient(115deg,#6477ff,#4c60f5);color:#fff}
 .modal-confirm:hover{filter:brightness(1.09)}
 .modal-confirm:disabled{opacity:.55;cursor:not-allowed}
+.summary-bullets{margin:8px 0 0;padding-left:16px;color:#a2abc0;font-size:10px;line-height:1.7}
+.summary-bullets li{margin-bottom:5px;color:#c7ccdb}
+.summary-bullets li::marker{color:#887bff}
+.note-edit{background:none;border:0;color:#8494d1;padding:4px;opacity:.6}
+.note-edit:hover{opacity:1;color:#b7adff}
