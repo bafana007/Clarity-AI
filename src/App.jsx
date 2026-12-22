@@ -525,13 +525,13 @@ export default function App() {
     return <main className="public-site"><section className="login-layout" role="status">Loading your private workspace…</section></main>;
   }
   if (view === "landing") {
-    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} onAuthenticated={() => setView("workspace")} />;
+    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} onDemo={() => setView("workspace")} onAuthenticated={() => setView("workspace")} />;
   }
   if (view === "login") {
     return <Login onAuthenticated={() => setView("workspace")} />;
   }
-  if (!user) {
-    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("login")} onAuthenticated={() => setView("workspace")} />;
+  if (!user && view !== "workspace") {
+    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("login")} onDemo={() => setView("workspace")} onAuthenticated={() => setView("workspace")} />;
   }
 
   function handleSignOut() {
