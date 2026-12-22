@@ -360,7 +360,23 @@
   .public-site *, .public-site *::before, .public-site *::after { scroll-behavior: auto !important; animation: none !important; transition-duration: .01ms !important; }
 }
 
-/* ===== Index landing page: login on the left (desktop) ===== */
+.landing-hero.landing-with-login {
+  grid-template-areas: "copy login" "visual login";
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 390px);
+  gap: 42px;
+}
+.landing-main-column { display: contents; }
+.landing-with-login .landing-copy { grid-area: copy; }
+.landing-with-login .landing-visual { grid-area: visual; width: 100%; padding: 0; }
+.landing-login-side { grid-area: login; align-self: center; }
+.landing-login-side .login-card { padding: 25px; }
+.landing-login-side .login-form { display: grid; gap: 6px; margin-bottom: 14px; }
+.landing-login-side .login-form label { color: #c3c8d8; font-size: 10px; font-weight: 700; letter-spacing: .4px; }
+.landing-login-side .login-form input { width: 100%; }
+.landing-login-side .login-submit { width: 100%; }
+.landing-login-side .login-privacy { text-align: center; line-height: 1.5; }
+
+/* ===== Index landing page ===== */
 .index-shell {
   width: min(1300px, calc(100% - 48px));
   margin: 0 auto;
@@ -417,6 +433,13 @@
 .index-note-meta { color: #818ba2; font-size: 9px; margin-top: 4px; }
 
 @media (max-width: 900px) {
+  .landing-hero.landing-with-login {
+    grid-template-areas: "copy" "login" "visual";
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+  }
+  .landing-login-side { width: min(100%, 470px); margin: 0 auto; }
+  .landing-login-side .login-card { max-width: none; }
   .index-shell { grid-template-columns: 1fr; gap: 34px; padding: 32px 0 50px; width: calc(100% - 32px); }
   .index-login-side { min-height: auto; padding-top: 0; }
   .index-login-side .login-card { max-width: 100%; padding: 26px 20px; margin: 0; }

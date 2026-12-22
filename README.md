@@ -2,7 +2,7 @@
 
 Clarity turns unstructured notes into a short summary, key points and actionable tasks, then keeps those tasks together in one workspace.
 
-The app opens on a public landing page with a demo-only login screen. Account authentication is not implemented; use either workspace preview button to enter the local organizer. The demo login form does not submit or verify credentials.
+The app opens on a public landing page with Firebase email/password sign-in and account creation. Each signed-in account has its own workspace, synced through Firebase Realtime Database.
 
 ## Features
 
@@ -14,7 +14,7 @@ The app opens on a public landing page with a demo-only login screen. Account au
 - Keep tasks from every note in one list. Mark tasks complete, delete them, filter by due date/status and search.
 - Overview dashboard for due-today, overdue and completion stats.
 - Project pulse and notes library.
-- Automatically saves workspace data to browser `localStorage`.
+- Automatically saves a user-scoped local copy and syncs workspace data to Firebase Realtime Database when signed in.
 - Responsive dark-blue interface inspired by the supplied visual reference.
 
 ## Run locally
@@ -26,7 +26,17 @@ npm install
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
+Before starting the app, configure Firebase as described below. Then open the Vite URL shown in the terminal (normally `http://localhost:5173`).
+
+### Configure Firebase authentication and workspace sync
+
+1. Create a Firebase project and register a web app.
+2. Enable **Authentication → Sign-in method → Email/Password**.
+3. Create a **Realtime Database** for the project.
+4. Copy `.env.example` to `.env` and fill in the Firebase web app settings (`VITE_FIREBASE_*`). These browser-visible Firebase settings are not secrets; access control must be enforced by Firebase rules.
+5. Apply the rules in [`database.rules.json`](./database.rules.json) in the Realtime Database Rules tab. They restrict reads and writes to the authenticated user’s own `users/<uid>` path.
+
+The Gemini API key belongs only in `.env` as `GEMINI_API_KEY`; never put it in a `VITE_` variable or commit `.env`.
 
 The app works immediately in **local smart mode** using a lightweight browser-side extractor. For live AI-powered analysis, run the API server as well:
 
@@ -63,7 +73,7 @@ Set the Render health check path to `/api/health`.
 
 ## Data and privacy
 
-Notes and tasks are stored in the browser on the device where the app is used. They are not synced across devices and clearing browser storage will remove the saved workspace. If Gemini is configured, the text submitted for analysis is sent to Google's Gemini API through your server. Images uploaded for text extraction are likewise sent to Gemini through your server. Do not paste passwords, private credentials or other highly sensitive information.
+Signed-in workspace data is synced to the configured Firebase Realtime Database under the user’s UID and cached in browser storage under that account. The Realtime Database rules must be applied as described above; do not deploy with public read/write rules. If Gemini is configured, text submitted for analysis is sent to Google's Gemini API through your server. Images uploaded for text extraction are likewise sent to Gemini through your server. Do not paste passwords, private credentials or other highly sensitive information.
 
 Voice dictation uses the browser's built-in speech recognition when available and may send audio to that browser's speech service for transcription. Microphone permission is required; unsupported browsers can still use typed or pasted notes.
 

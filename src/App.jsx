@@ -44,9 +44,9 @@ const seed = {
   ]
 };
 
-function loadData() {
+function loadData(userId) {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const saved = JSON.parse(localStorage.getItem(`${STORAGE_KEY}:${userId}`));
     if (saved?.notes && saved?.tasks) return saved;
   } catch {}
   return seed;
@@ -96,9 +96,10 @@ function localAnalysis(text, project) {
 }
 
 export default function App() {
-  const [data, setData] = useState(loadData);
+  const [data, setData] = useState(seed);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [cloudReady, setCloudReady] = useState(false);
   const [view, setView] = useState("landing");
   const [activeTab, setActiveTab] = useState("overview");
   const [noteText, setNoteText] = useState("");
@@ -126,6 +127,8 @@ export default function App() {
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, u => {
+      setData(u ? loadData(u.uid) : seed);
+      setCloudReady(false);
       setUser(u);
       setLoading(false);
     });
@@ -133,7 +136,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setCloudReady(false);
+      return;
+    }
     const workspaceRef = ref(db, "users/" + user.uid + "/workspace");
     const unsub = onValue(workspaceRef, snap => {
       const val = snap.val();
@@ -142,19 +148,23 @@ export default function App() {
         setData({ notes: val.notes || seed.notes, tasks: val.tasks || seed.tasks });
         syncing.current = false;
       }
+      setCloudReady(true);
+    }, error => {
+      setNotice(`Cloud sync is unavailable: ${error.message}`);
+      setCloudReady(true);
     });
     return unsub;
   }, [user]);
 
   useEffect(() => {
-    if (!user || syncing.current) return;
+    if (!user || !cloudReady || syncing.current) return;
     const workspaceRef = ref(db, "users/" + user.uid + "/workspace");
-    set(workspaceRef, data);
-  }, [data, user]);
+    localStorage.setItem(`${STORAGE_KEY}:${user.uid}`, JSON.stringify(data));
+    set(workspaceRef, data).catch(error => {
+      setNotice(`Could not sync your workspace: ${error.message}`);
+    });
+  }, [data, user, cloudReady]);
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-  }, [data]);
   useEffect(() => {
     fetch("/api/health").then(r => r.json()).then(v => setAiLive(v.aiConfigured)).catch(() => setAiLive(false));
   }, []);

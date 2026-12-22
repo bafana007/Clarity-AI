@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowRight, AudioLines, CalendarDays, Check, CheckCheck, ListTodo, Plus, Sparkles, Target } from "lucide-react";
+import { LoginCard } from "./Login.jsx";
 
 export default function Landing({ onLogin }) {
   return (
@@ -11,11 +12,17 @@ export default function Landing({ onLogin }) {
           <a href="#pricing">Pricing</a>
           <a href="#about">About</a>
           <button className="public-login-link" onClick={onLogin}>Log in</button>
-          <button className="public-nav-cta">Get started</button>
+          <button
+            className="public-nav-cta"
+            onClick={() => document.getElementById("landing-login")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+          >
+            Get started
+          </button>
         </nav>
       </header>
 
-      <section className="landing-hero">
+      <section className="landing-hero landing-with-login">
+        <div className="landing-main-column">
         <div className="landing-copy">
           <div className="public-eyebrow"><span/> YOUR PERSONAL AI ORGANIZER</div>
           <h1>A little more<br/>clarity. <em>A lot more</em><br/><strong>you.</strong></h1>
@@ -24,7 +31,7 @@ export default function Landing({ onLogin }) {
             <button className="landing-primary" onClick={onLogin}>Open your workspace <ArrowRight size={17}/></button>
             <button className="landing-secondary" onClick={onLogin}>Log in</button>
           </div>
-          <div className="landing-proof"><span><Check size={14}/> Your notes stay on your device</span><span><Check size={14}/> No setup required</span></div>
+          <div className="landing-proof"><span><Check size={14}/> Private to your account</span><span><Check size={14}/> Sync across devices</span></div>
         </div>
         <div className="landing-visual" aria-label="Clarity workspace preview">
           <div className="visual-glow"/>
@@ -37,6 +44,10 @@ export default function Landing({ onLogin }) {
           </div>
           <div className="floating-note"><span className="floating-note-icon"><AudioLines size={16}/></span><span><strong>Capture the thought</strong><small>We’ll help with the rest.</small></span><span className="floating-live"/></div>
         </div>
+        </div>
+        <aside id="landing-login" className="landing-login-side" aria-label="Sign in or create an account">
+          <LoginCard/>
+        </aside>
       </section>
 
       <section className="landing-features" id="features">
