@@ -86,6 +86,20 @@ body {
 .priority-low { background: rgba(56, 189, 248, .12); color: #72d4ff; }
 .note-project { background: rgba(113, 101, 255, .13); color: #b0a7ff; }
 .note-type-icon, .composer-icon { background: rgba(113, 101, 255, .16); color: #b0a7ff; }
+.note-card-open { display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.note-card-open:focus-visible { outline: 2px solid #9585ff; outline-offset: 4px; border-radius: 8px; }
+.note-card-top { padding-right: 56px; }
+.note-card-actions { position: absolute; top: 10px; right: 10px; display: flex; gap: 2px; }
+.note-card-actions .task-more { opacity: .7; }
+.note-card-open:hover .note-open { color: #b0a7ff !important; }
+.note-editor { max-width: 900px; }
+.note-editor-label { display: block; margin: 0 0 8px; color: #aab5d4; font-size: 11px; font-weight: 600; }
+.note-editor-title { width: 100%; margin-bottom: 20px; padding: 12px 14px; border: 1px solid rgba(148, 163, 184, .16); border-radius: 10px; outline: 0; background: #101626; color: #f4f5ff; font-size: 15px; }
+.note-editor-title:focus { border-color: #7165ff; box-shadow: 0 0 0 3px rgba(113, 101, 255, .12); }
+.note-editor textarea { min-height: 260px; }
+.note-editor-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.note-editor-actions .login-demo-button { min-height: 40px; padding: 0 14px; }
+.note-editor-actions .primary-button { display: inline-flex; align-items: center; gap: 8px; }
 .composer-card textarea { background: #101626; border-color: rgba(148, 163, 184, .16); }
 .composer-card textarea:focus { border-color: #7165ff; box-shadow: 0 0 0 3px rgba(113, 101, 255, .12); }
 .filter-tabs button.selected { background: rgba(113, 101, 255, .15); border-color: rgba(113, 101, 255, .27); color: #e4e0ff; }

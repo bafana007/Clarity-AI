@@ -3,7 +3,7 @@ import { Check, Eye, EyeOff, Lock, Mail, Sparkles } from "lucide-react";
 import { auth } from "./firebase.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 
-export function LoginCard({ onAuthenticated }) {
+export function LoginCard({ onAuthenticated = () => {} }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -103,7 +103,7 @@ export function LoginCard({ onAuthenticated }) {
   );
 }
 
-export default function Login({ onAuthenticated }) {
+export default function Login({ onAuthenticated = () => {} }) {
   return (
     <main className="public-site">
       <header className="public-nav">

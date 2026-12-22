@@ -22,6 +22,7 @@ export const handler = async (event) => {
 
   const mime = (event.headers["content-type"] || "image/png").split(";")[0];
   const project = String(event.queryStringParameters?.project || "General");
+  const geminiModel = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
   let base64;
   if (event.isBase64Encoded) {
@@ -51,7 +52,7 @@ Rules:
 IMAGE (provided as inline attachment)`;
 
   try {
-    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + process.env.GEMINI_API_KEY, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -68,6 +69,7 @@ IMAGE (provided as inline attachment)`;
     if (typeof result.extractedText !== "string") throw new Error("Unexpected AI response format");
     return { statusCode: 200, headers: { ...corsHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ extractedText: result.extractedText, summary: result.summary || "", notes: result.notes || "" }) };
   } catch (error) {
-    return { statusCode: 502, headers: corsHeaders, body: JSON.stringify({ error: "Could not extract text from the image. Please try again." }) };
+    console.error("Image extraction error:", error);
+    return { statusCode: 502, headers: corsHeaders, body: JSON.stringify({ error: "Could not extract text from the image. Check the server logs and try again." }) };
   }
 };

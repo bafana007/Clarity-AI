@@ -36,7 +36,10 @@ Before starting the app, configure Firebase as described below. Then open the Vi
 4. Copy `.env.example` to `.env` and fill in the Firebase web app settings (`VITE_FIREBASE_*`). These browser-visible Firebase settings are not secrets; access control must be enforced by Firebase rules.
 5. In **Realtime Database → Rules**, replace any existing rules (especially test-mode/public rules) with the contents of [`database.rules.json`](./database.rules.json), then publish them. The rules deny access by default and allow an authenticated user to read or write only their own `users/<uid>` path. The file in this repository does not change the live Firebase rules until you publish it in the console.
 
+**Do not use the app with existing user data until these rules are published and verified in Firebase.** Client-side UID paths and local account separation are not a security boundary by themselves; the published database rules enforce access between accounts.
+
 The Gemini API key belongs only in `.env` as `GEMINI_API_KEY`; never put it in a `VITE_` variable or commit `.env`.
+The API uses `gemini-3.5-flash-lite` for text and image analysis by default. Set `GEMINI_MODEL` in `.env` only if you want to use another model available to your API key.
 
 The app works immediately in **local smart mode** using a lightweight browser-side extractor. For live AI-powered analysis, run the API server as well:
 
@@ -76,7 +79,7 @@ Set the Render health check path to `/api/health`.
 1. Link this repo to a Netlify site (or connect it if already linked).
 2. In Netlify, go to **Site settings → Build & deploy → Environment → Environment variables** and add:
    - `GEMINI_API_KEY` — your Gemini API key (required for live AI analysis; server-side only)
-   - `GEMINI_MODEL` — optional, defaults to `gemini-3.5-flash-lite`
+   - `GEMINI_MODEL` — optional, defaults to `gemini-3.5-flash-lite` for text and image analysis
 3. Netlify builds with `npm run build`, publishes `dist/`, and runs functions from `netlify/functions/`.
 4. The `netlify.toml` redirects `/api/extract` (and `/api/analyze`, `/api/analyze-image`, `/api/health`) to the corresponding Netlify Function.
 5. Trigger a new deploy.

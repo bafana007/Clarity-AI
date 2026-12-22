@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 const STORAGE_KEY = "clarity-workspace-v1";
+const emptyWorkspace = () => ({ notes: [], tasks: [] });
 const todayISO = () => new Date().toISOString().slice(0, 10);
 const dateLabel = (value) => {
   if (!value) return "No date";
@@ -35,37 +36,12 @@ const shortenTitle = (title) => {
   const lastSpace = cut.lastIndexOf(" ");
   return lastSpace > 20 ? cut.slice(0, lastSpace) + "…" : cut.slice(0, 62) + "…";
 };
-const seed = {
-  notes: [
-    {
-      id: "n1", title: "Product launch sync", project: "Website refresh",
-      createdAt: new Date(Date.now() - 86400000).toISOString(),
-      summary: "The team aligned on the landing page refresh. The mobile layout needs another review before the Friday handoff, and the final copy is still outstanding.",
-      keyPoints: ["Mobile layout needs a final review", "Final homepage copy is outstanding", "Handoff is planned for Friday"],
-      content: "Review mobile landing page before Friday handoff. Thando to send final homepage copy by Thursday. We should keep the launch checklist updated.",
-    },
-    {
-      id: "n2", title: "Study plan — databases", project: "Studies",
-      createdAt: new Date(Date.now() - 2 * 86400000).toISOString(),
-      summary: "Prepare for the database assessment by revising normalization and practising SQL queries. A focused study session is planned for the weekend.",
-      keyPoints: ["Revise normalization", "Practise SQL joins and queries", "Complete the practice questions"],
-      content: "Revise 1NF to BCNF and practise SQL joins. I need to finish the practice questions this weekend.",
-    }
-  ],
-  tasks: [
-    { id: "t1", title: "Review the mobile landing page", owner: "You", dueDate: todayISO(), priority: "high", project: "Website refresh", status: "todo", noteId: "n1" },
-    { id: "t2", title: "Send final homepage copy", owner: "Thando", dueDate: todayISO(), priority: "medium", project: "Website refresh", status: "todo", noteId: "n1" },
-    { id: "t3", title: "Revise database normalization", owner: "You", dueDate: null, priority: "medium", project: "Studies", status: "todo", noteId: "n2" },
-    { id: "t4", title: "Complete SQL practice questions", owner: "You", dueDate: null, priority: "low", project: "Studies", status: "done", noteId: "n2" }
-  ]
-};
-
 function loadData(userId) {
   try {
     const saved = JSON.parse(localStorage.getItem(`${STORAGE_KEY}:${userId}`));
-    if (saved?.notes && saved?.tasks) return saved;
+    if (Array.isArray(saved?.notes) && Array.isArray(saved?.tasks)) return saved;
   } catch {}
-  return seed;
+  return emptyWorkspace();
 }
 function localAnalysis(text, project) {
   const lines = text.split(/\n|(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
@@ -112,12 +88,16 @@ function localAnalysis(text, project) {
 }
 
 export default function App() {
-  const [data, setData] = useState(seed);
+  const [data, setData] = useState(emptyWorkspace);
   const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
   const [workspaceUid, setWorkspaceUid] = useState(null);
+  const [workspaceError, setWorkspaceError] = useState("");
+  const [workspaceRetry, setWorkspaceRetry] = useState(0);
   const [view, setView] = useState("landing");
   const [activeTab, setActiveTab] = useState("overview");
   const [noteText, setNoteText] = useState("");
+  const [noteTitle, setNoteTitle] = useState("");
   const [project, setProject] = useState("General");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -148,8 +128,10 @@ export default function App() {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, u => {
       setUser(u);
+      setAuthReady(true);
       setWorkspaceUid(null);
-      setData(u ? loadData(u.uid) : seed);
+      setWorkspaceError("");
+      setData(emptyWorkspace());
       if (u) setView("workspace");
       setNotice("");
     });
@@ -160,6 +142,8 @@ export default function App() {
     if (!user) return undefined;
     const uid = user.uid;
     let active = true;
+    setWorkspaceUid(null);
+    setWorkspaceError("");
     const workspaceRef = ref(db, `users/${uid}/workspace`);
     const unsubscribe = onValue(workspaceRef, snapshot => {
       if (!active) return;
@@ -172,28 +156,32 @@ export default function App() {
       setWorkspaceUid(uid);
     }, error => {
       if (!active) return;
-      setNotice(`Cloud sync is unavailable: ${error.message}`);
-      setWorkspaceUid(uid);
+      setWorkspaceError(`Could not load your private workspace: ${error.message}`);
     });
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [user]);
+  }, [user, workspaceRetry]);
 
   useEffect(() => {
-    if (!user || workspaceUid !== user.uid) return;
+    if (!user || workspaceUid !== user.uid || workspaceError) return;
     const workspaceRef = ref(db, `users/${user.uid}/workspace`);
     const serialized = JSON.stringify(data);
     localStorage.setItem(`${STORAGE_KEY}:${user.uid}`, serialized);
     set(workspaceRef, data).catch(error => {
       setNotice(`Could not sync your workspace: ${error.message}`);
     });
-  }, [data, user, workspaceUid]);
+  }, [data, user, workspaceUid, workspaceError]);
 
   useEffect(() => {
     fetch("/api/health").then(r => r.json()).then(v => setAiLive(v.aiConfigured)).catch(() => setAiLive(false));
   }, []);
+  useEffect(() => {
+    if (user && (view === "login" || view === "landing")) {
+      setView("workspace");
+    }
+  }, [user, view]);
   useEffect(() => {
     setSpeechSupported(Boolean(window.SpeechRecognition || window.webkitSpeechRecognition));
   }, []);
@@ -333,11 +321,36 @@ export default function App() {
     setNotice("");
   }
   function editNote(note) {
+    setNoteTitle(note.title || "");
     setNoteText(note.content || "");
     setProject(note.project || "General");
     setEditingNoteId(note.id);
-    setShowComposer(true);
+    setShowComposer(false);
     setActiveTab("notes");
+    setNotice("");
+  }
+  function cancelNoteEdit() {
+    setEditingNoteId(null);
+    setNoteTitle("");
+    setNoteText("");
+    setNotice("");
+  }
+  function saveNoteEdit() {
+    const title = noteTitle.trim();
+    if (!title) {
+      setNotice("Enter a title for this note before saving.");
+      return;
+    }
+    setData(prev => ({
+      ...prev,
+      notes: prev.notes.map(note => note.id === editingNoteId
+        ? { ...note, title, content: noteText, updatedAt: new Date().toISOString() }
+        : note)
+    }));
+    setEditingNoteId(null);
+    setNoteTitle("");
+    setNoteText("");
+    setNotice("Your note changes have been saved.");
   }
   function openModal(type) {
     setModalValue("");
@@ -368,17 +381,26 @@ export default function App() {
       });
       if (response.ok) {
         const result = await response.json();
-        const extracted = result.extractedText || "";
+        if (typeof result.extractedText !== "string") {
+          throw new Error("The AI service returned an invalid response. Please retry.");
+        }
+        const extracted = result.extractedText.trim();
+        if (!extracted) {
+          throw new Error("No readable text was found in the image. Try a clearer image or type the note instead.");
+        }
         setExtractedImageText(extracted);
         setNoteText(extracted);
         setNotice(result.summary ? "Text extracted from image — tap “Make sense of this” to summarise and turn it into actions." : "Text extracted from image.");
       } else {
         const err = await response.json().catch(() => ({}));
-        if (response.status !== 503) throw new Error(err.error || "Image extraction failed");
-        setNotice("Live image extraction is unavailable. You can still type or paste a note.");
+        if (response.status === 503) {
+          throw new Error("Live image extraction is unavailable. Configure GEMINI_API_KEY on the API server.");
+        }
+        throw new Error(err.error || `Image extraction failed (HTTP ${response.status}).`);
       }
     } catch (err) {
-      setNotice("Image extraction failed. Try a clearer image or type the note instead.");
+      const message = err instanceof Error ? err.message : "An unexpected error occurred.";
+      setNotice(`Image extraction failed: ${message}`);
     } finally {
       setImageBusy(false);
     }
@@ -414,25 +436,6 @@ export default function App() {
       dueDate: a.dueDate || null, priority: ["high","medium","low"].includes(a.priority) ? a.priority : "medium",
       project: a.project || project, status: "todo", noteId: note.id
     }));
-    if (editingNoteId) {
-      const editTasks = (result.actions || []).map(a => ({
-        id: crypto.randomUUID(), title: shortenTitle(a.title), owner: a.owner || "Unassigned",
-        dueDate: a.dueDate || null, priority: ["high","medium","low"].includes(a.priority) ? a.priority : "medium",
-        project: a.project || project, status: "todo", noteId: editingNoteId
-      }));
-      setData(prev => {
-        const notes = prev.notes.map(n => n.id === editingNoteId ? {
-          ...n, title: shortenTitle(result.title) || n.title, project, summary: result.summary || "", keyPoints: result.keyPoints || [], content: noteText, updatedAt: new Date().toISOString()
-        } : n);
-        const tasks = [...prev.tasks.filter(t => t.noteId !== editingNoteId), ...editTasks];
-        return { notes, tasks };
-      });
-      setLatest({ note: { id: editingNoteId, title: shortenTitle(result.title) || "", project, summary: result.summary || "", keyPoints: result.keyPoints || [], content: noteText }, tasks: editTasks });
-      setEditingNoteId(null);
-      setNoteText("");
-      setBusy(false);
-      return;
-    }
     setData(prev => ({ notes: [note, ...prev.notes], tasks: [...newTasks, ...prev.tasks] }));
     setLatest({ note, tasks: newTasks });
     setNoteText("");
@@ -461,6 +464,27 @@ export default function App() {
     </div>
   ) : null;
 
+  if (!authReady) {
+    return <main className="public-site"><section className="login-layout" role="status">Checking your session…</section></main>;
+  }
+  if (user && workspaceError) {
+    return (
+      <main className="public-site">
+        <section className="login-layout">
+          <div className="login-story">
+            <div className="public-eyebrow"><span/> PRIVATE WORKSPACE</div>
+            <h1>Your data stays<br/><span>private.</span></h1>
+            <p>{workspaceError} Verify that the published Firebase Realtime Database rules restrict each user to their own UID.</p>
+            <button className="primary-button" onClick={() => setWorkspaceRetry(retry => retry + 1)}>Retry loading workspace</button>
+            <button className="login-demo-button" onClick={handleSignOut}>Sign out</button>
+          </div>
+        </section>
+      </main>
+    );
+  }
+  if (user && workspaceUid !== user.uid) {
+    return <main className="public-site"><section className="login-layout" role="status">Loading your private workspace…</section></main>;
+  }
   if (view === "landing") {
     return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} onAuthenticated={() => setView("workspace")} />;
   }
@@ -516,7 +540,7 @@ export default function App() {
                 <button className="add-task-row" onClick={()=>{setActiveTab("tasks");setNotice("Use the Add task button to create a task.")}}><Plus size={16}/> Add a task</button>
               </div>
               <div className="section-heading notes-heading"><div><h2>Recent notes</h2><p>Your thoughts, now easier to find.</p></div><button className="text-button" onClick={()=>setActiveTab("notes")}>All notes <ArrowRight size={15}/></button></div>
-              <div className="recent-notes">{data.notes.slice(0,2).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length} onEdit={()=>editNote(n)}/>)}</div>
+              <div className="recent-notes">{data.notes.slice(0,2).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length} onOpen={editNote} onEdit={()=>editNote(n)}/>)}</div>
             </div>
             <aside className="right-column">
               <div className="assistant-card">
@@ -537,6 +561,17 @@ export default function App() {
         </section>}
 
         {activeTab === "notes" && <section className="page-content">
+          {editingNoteId ? <>
+            <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> NOTE LIBRARY</div><h1>Edit your note<span className="blue-period">.</span></h1><p className="subheading">Update the title or note content, then save your changes.</p></div><button className="icon-button" onClick={cancelNoteEdit} aria-label="Close note editor"><X size={18}/></button></div>
+            <div className="composer-card note-editor">
+              <label className="note-editor-label" htmlFor="edit-note-title">Title</label>
+              <input id="edit-note-title" className="note-editor-title" value={noteTitle} onChange={event=>setNoteTitle(event.target.value)} maxLength={120} required />
+              <label className="note-editor-label" htmlFor="edit-note-content">Note</label>
+              <textarea id="edit-note-content" value={noteText} onChange={event=>setNoteText(event.target.value)} placeholder="Write your note..." />
+              {notice&&<div className="notice" role="status"><Activity size={14}/>{notice}</div>}
+              <div className="note-editor-actions"><button className="login-demo-button" onClick={cancelNoteEdit}>Cancel</button><button className="primary-button" onClick={saveNoteEdit}><Check size={16}/> Save changes</button></div>
+            </div>
+          </> : <>
           <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> YOUR SECOND BRAIN</div><h1>Notes, made useful<span className="blue-period">.</span></h1><p className="subheading">Drop in the messy version. Leave with a plan.</p></div><button className="primary-button" onClick={()=>setShowComposer(true)}><Plus size={17}/> New note</button></div>
           {showComposer && <div className="composer-card">
             <div className="composer-header"><div><div className="composer-title"><div className="composer-icon"><AudioLines size={18}/></div><div><h2>Note assistant</h2><p>Paste anything. Clarity will pull out what matters.</p></div></div></div><button className="icon-button" onClick={()=>setShowComposer(false)}><X size={18}/></button></div>
@@ -550,8 +585,9 @@ export default function App() {
             {latest&&<div className="analysis-result"><div className="result-top"><div className="result-check"><Check size={16}/></div><div><strong>Note organised</strong><small>{latest.tasks.length} action {latest.tasks.length===1?"item":"items"} found and added to your task list</small></div></div><h3 className="result-main-task">{latest.note.title}</h3>{latest.note.summary&&<ul className="summary-bullets">{latest.note.summary.split(/(?<=[.!?])\s+/).filter(Boolean).map((s,i)=><li key={i}>{s}</li>)}</ul>}{latest.tasks.length>0&&<div className="result-actions">{latest.tasks.map(t=><div key={t.id}><CheckCheck size={14}/><span>{t.title}</span><small>{t.owner} · {dateLabel(t.dueDate)}</small></div>)}</div>}</div>}
           </div>}
           <div className="library-toolbar"><div className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search your notes..."/></div><span className="result-count">{data.notes.length} notes</span></div>
-          <div className="notes-library">{data.notes.filter(n=>`${n.title} ${n.project} ${n.summary}`.toLowerCase().includes(query.toLowerCase())).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length} expanded onDelete={()=>setData(p=>({...p,notes:p.notes.filter(x=>x.id!==n.id),tasks:p.tasks.filter(t=>t.noteId!==n.id)}))} onEdit={()=>editNote(n)}/>)}</div>
+          <div className="notes-library">{data.notes.filter(n=>`${n.title} ${n.project} ${n.summary}`.toLowerCase().includes(query.toLowerCase())).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length} expanded onOpen={editNote} onDelete={()=>setData(p=>({...p,notes:p.notes.filter(x=>x.id!==n.id),tasks:p.tasks.filter(t=>t.noteId!==n.id)}))} onEdit={()=>editNote(n)}/>)}</div>
           {!data.notes.length&&<EmptyState icon={Inbox} title="Your notes library is empty" text="Add a note and let Clarity turn it into something actionable."/>}
+          </>}
         </section>}
 
         {activeTab === "tasks" && <section className="page-content">
@@ -598,8 +634,17 @@ function TaskRow({task,onToggle,onDelete,detailed=false}) {
   </div>
 }
 
-function NoteCard({note,taskCount,expanded=false,onDelete,onEdit}) {
+function NoteCard({note,taskCount,expanded=false,onDelete,onEdit,onOpen}) {
   const bullets = note.summary ? note.summary.split(/(?<=[.!?])\s+/).filter(Boolean) : [];
-  return <article className={`note-card ${expanded?"note-expanded":""}`}><div className="note-card-top"><div className="note-type-icon"><FileText size={17}/></div><span className="note-project">{note.project}</span><span className="note-date">{dateLabel(note.createdAt?.slice(0,10))}</span>{onDelete&&<button className="task-more" onClick={onDelete} aria-label="Delete note"><Trash2 size={15}/></button>}{onEdit&&<button className="task-more" onClick={()=>onEdit(note)} aria-label="Edit note"><SquarePen size={14}/></button>}</div><h3>{note.title}</h3>{bullets.length>0?<ul className="summary-bullets">{bullets.map((s,i)=><li key={i}>{s}</li>)}</ul>:<p className="summary-bullets">{note.summary}</p>}{expanded&&note.keyPoints?.length>0&&<div className="key-points">{note.keyPoints.slice(0,3).map((k,i)=><span key={i}><span/> {k}</span>)}</div>}<div className="note-card-bottom"><span><ListTodo size={13}/>{taskCount} action {taskCount===1?"item":"items"}</span><span className="note-open">Saved to library <Check size={13}/></span></div></article>
+  return <article className={`note-card ${expanded?"note-expanded":""}`}>
+    <button className="note-card-open" onClick={()=>onOpen?.(note)} aria-label={`Open ${note.title} for editing`}>
+      <div className="note-card-top"><div className="note-type-icon"><FileText size={17}/></div><span className="note-project">{note.project}</span><span className="note-date">{dateLabel(note.createdAt?.slice(0,10))}</span></div>
+      <h3>{note.title}</h3>
+      {bullets.length>0?<ul className="summary-bullets">{bullets.map((s,i)=><li key={i}>{s}</li>)}</ul>:<p className="summary-bullets">{note.summary}</p>}
+      {expanded&&note.keyPoints?.length>0&&<div className="key-points">{note.keyPoints.slice(0,3).map((k,i)=><span key={i}><span/> {k}</span>)}</div>}
+      <div className="note-card-bottom"><span><ListTodo size={13}/>{taskCount} action {taskCount===1?"item":"items"}</span><span className="note-open">Open note <SquarePen size={13}/></span></div>
+    </button>
+    {(onDelete||onEdit)&&<div className="note-card-actions">{onDelete&&<button className="task-more" onClick={onDelete} aria-label="Delete note"><Trash2 size={15}/></button>}{onEdit&&<button className="task-more" onClick={()=>onEdit(note)} aria-label="Edit note"><SquarePen size={14}/></button>}</div>}
+  </article>
 }
 function EmptyState({icon:Icon,title,text}) { return <div className="empty-state"><div><Icon size={21}/></div><strong>{title}</strong><p>{text}</p></div> }
