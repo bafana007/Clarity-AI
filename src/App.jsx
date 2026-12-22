@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { auth, db } from "./firebase.js";
 import { onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
 import { ref, onValue, set } from "firebase/database";
-import LoginLanding from "./LoginLanding.jsx";
+import Landing from "./Landing.jsx";
+import Login from "./Login.jsx";
 import {
   Activity, ArrowDown, ArrowRight, AudioLines, Bell, CalendarDays, Check,
   CheckCheck, ChevronDown, Circle, Clock3, Command, FileText, Filter,
@@ -98,6 +99,7 @@ export default function App() {
   const [data, setData] = useState(loadData);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState("landing");
   const [activeTab, setActiveTab] = useState("overview");
   const [noteText, setNoteText] = useState("");
   const [project, setProject] = useState("General");
@@ -366,7 +368,10 @@ export default function App() {
     return null;
   }
   if (!user) {
-    return <LoginLanding onAuthenticated={() => {}} />;
+    if (view === "login") {
+      return <Login />;
+    }
+    return <Landing onLogin={() => setView("login")} />;
   }
 
   function handleSignOut() {
