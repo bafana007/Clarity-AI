@@ -27,8 +27,6 @@ const isToday = (d) => {
   return d.toDateString() === today.toDateString();
 };
 const isSameDay = (a, b) => a.toDateString() === b.toDateString();
-const tasksOnDate = (dateStr) => tasks.filter(t => t.dueDate === dateStr);
-const shortenTitle2 = shortenTitle;
 const shortenTitle = (title) => {
   if (!title) return "";
   const t = title.trim().replace(/\s+/g, " ");
@@ -208,6 +206,7 @@ export default function App() {
   }, []);
 
   const tasks = data.tasks;
+  const tasksOnDate = (dateStr) => tasks.filter(t => t.dueDate === dateStr);
   const openTasks = tasks.filter(t => t.status !== "done");
   const doneTasks = tasks.filter(t => t.status === "done");
   const overdue = openTasks.filter(t => t.dueDate && t.dueDate < todayISO());
@@ -458,13 +457,13 @@ export default function App() {
   ) : null;
 
   if (view === "landing") {
-    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} />;
+    return <Landing onLogin={() => setView("login")} onAuthenticated={() => setView("workspace")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} />;
   }
   if (view === "login") {
     return <Login onAuthenticated={() => setView("workspace")} />;
   }
   if (!user) {
-    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("login")} />;
+    return <Landing onLogin={() => setView("login")} onAuthenticated={() => setView("workspace")} onEnterWorkspace={() => setView("login")} />;
   }
 
   function handleSignOut() {

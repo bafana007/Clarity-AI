@@ -3,7 +3,7 @@ import { Check, Eye, EyeOff, Lock, Mail, Sparkles } from "lucide-react";
 import { auth } from "./firebase.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 
-export function LoginCard() {
+export function LoginCard({ onAuthenticated }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,18 +21,22 @@ export function LoginCard() {
       } else {
         await createUserWithEmailAndPassword(auth, email, password);
       }
-      if (onAuthenticated) onAuthenticated();
+      onAuthenticated?.();
     } catch (authError) {
-      setError(
-        authError.code === "auth/wrong-password" ||
-        authError.code === "auth/invalid-credential" ||
-        authError.code === "auth/invalid-email" ||
-        authError.code === "auth/user-not-found"
-          ? "Invalid email or password."
-          : authError.code === "auth/email-already-in-use"
-            ? "An account already exists for this email."
-            : authError.message || "Authentication failed. Try again."
-      );
+      const messages = {
+        "auth/wrong-password": "Invalid email or password.",
+        "auth/invalid-credential": "Invalid email or password.",
+        "auth/invalid-email": "Enter a valid email address.",
+        "auth/user-not-found": "Invalid email or password.",
+        "auth/email-already-in-use": "An account already exists for this email. Sign in instead.",
+        "auth/weak-password": "This password does not meet the Firebase project's password requirements.",
+        "auth/operation-not-allowed": "Email/password accounts are disabled. Enable Email/Password in Firebase Console under Authentication → Sign-in method.",
+        "auth/unauthorized-domain": "This website domain is not authorized. Add localhost under Firebase Console → Authentication → Settings → Authorized domains.",
+        "auth/invalid-api-key": "Firebase rejected the web API key. Check VITE_FIREBASE_API_KEY in .env.",
+        "auth/network-request-failed": "Could not reach Firebase. Check your internet connection and try again.",
+        "auth/too-many-requests": "Too many attempts. Wait a while before trying again."
+      };
+      setError(messages[authError.code] || `Firebase authentication failed${authError.code ? ` (${authError.code})` : ""}. Check your Firebase Authentication settings and try again.`);
     } finally {
       setBusy(false);
     }
@@ -115,7 +119,7 @@ export default function Login({ onAuthenticated }) {
           <p>Your notes, next steps, and plans belong in one calm place. Sign in to pick up where your best thinking happens.</p>
           <div className="login-story-note"><Sparkles size={17}/><span>Less noise. More meaningful progress.</span></div>
         </div>
-        <LoginCard/>
+        <LoginCard onAuthenticated={onAuthenticated}/>
       </section>
       <footer className="public-footer"><span>CLARITY</span><span>Less noise. More meaningful progress.</span></footer>
     </main>
