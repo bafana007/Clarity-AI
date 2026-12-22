@@ -5,7 +5,7 @@ import { ref, onValue, set } from "firebase/database";
 import Landing from "./Landing.jsx";
 import Login from "./Login.jsx";
 import {
-  Activity, ArrowDown, ArrowRight, AudioLines, Bell, CalendarDays, Check,
+  Activity, ArrowDown, ArrowLeft, ArrowRight, AudioLines, Bell, Calendar, CalendarDays, Check,
   CheckCheck, ChevronDown, Circle, Clock3, Command, FileText, Filter,
   FolderKanban, Inbox, Image, LayoutDashboard, ListTodo, Menu, Mic, MoreHorizontal,
   Plus, Search, Send, Settings2, Sparkles, SquarePen, Target, Trash2,
@@ -19,6 +19,16 @@ const dateLabel = (value) => {
   const d = new Date(value + "T12:00:00");
   return d.toLocaleDateString("en", { day: "numeric", month: "short" });
 };
+const monthLabel = (d) => d.toLocaleDateString("en", { month: "long", year: "numeric" });
+const daysInMonth = (d) => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+const firstDayOfMonth = (d) => new Date(d.getFullYear(), d.getMonth(), 1).getDay();
+const isToday = (d) => {
+  const today = new Date();
+  return d.toDateString() === today.toDateString();
+};
+const isSameDay = (a, b) => a.toDateString() === b.toDateString();
+const tasksOnDate = (dateStr) => tasks.filter(t => t.dueDate === dateStr);
+const shortenTitle2 = shortenTitle;
 const shortenTitle = (title) => {
   if (!title) return "";
   const t = title.trim().replace(/\s+/g, " ");
@@ -129,6 +139,9 @@ export default function App() {
   const [extractedImageText, setExtractedImageText] = useState("");
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [sessionOpen, setSessionOpen] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState(new Date());
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const recognitionRef = useRef(null);
   const imageInputRef = useRef(null);
   const syncing = useRef(false);
@@ -211,6 +224,25 @@ export default function App() {
   }
   function removeTask(id) {
     setData(prev => ({ ...prev, tasks: prev.tasks.filter(t => t.id !== id) }));
+  }
+  function prevMonth() {
+    setCalendarMonth(d => new Date(d.getFullYear(), d.getMonth() - 1, 1));
+  }
+  function nextMonth() {
+    setCalendarMonth(d => new Date(d.getFullYear(), d.getMonth() + 1, 1));
+  }
+  function selectDate(dateStr) {
+    setSelectedCalendarDate(dateStr);
+    setCalendarOpen(false);
+    setActiveTab("tasks");
+    setShowComposer(true);
+  }
+  function addTaskForDate(title, dueDate) {
+    setData(prev => ({
+      ...prev,
+      tasks: [{ id: crypto.randomUUID(), title: shortenTitle(title), owner: "You", dueDate, priority: "medium", project: "General", status: "todo" }, ...prev.tasks]
+    }));
+    setSelectedCalendarDate(null);
   }
   function toggleVoiceInput() {
     if (recognitionRef.current) {
@@ -520,10 +552,19 @@ export default function App() {
 
         {activeTab === "tasks" && <section className="page-content">
           <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> ONE LIST. LESS MENTAL LOAD.</div><h1>Your action list<span className="blue-period">.</span></h1><p className="subheading">Every next step, gathered from all your notes.</p></div><button className="primary-button" onClick={()=>setModal({type:"task",title:"Add task"})}><Plus size={17}/> Add task</button></div>
-          <div className="task-toolbar"><div className="filter-tabs">{[["all","All tasks"],["todo","To do"],["today","Due today"],["done","Completed"]].map(([id,label])=><button key={id} className={filter===id?"selected":""} onClick={()=>setFilter(id)}>{label}{id==="todo"&&<span>{openTasks.length}</span>}</button>)}</div><div className="search-box task-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a task..."/></div></div>
+          <div className="task-toolbar"><div className="filter-tabs">{[["all","All tasks"],["todo","To do"],["today","Due today"],["done","Completed"]].map(([id,label])=><button key={id} className={filter===id?"selected":""} onClick={()=>setFilter(id)}>{label}{id==="todo"&&<span>{openTasks.length}</span>}</button>)}</div><div className="search-box task-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a task..."/></div><button className="icon-button" onClick={()=>setCalendarOpen(!calendarOpen)} aria-label="Calendar"><Calendar size={16}/></button></div>
           <div className="task-list-card">{visibleTasks.length?visibleTasks.map(t=><TaskRow key={t.id} task={t} onToggle={()=>updateTask(t.id,{status:t.status==="done"?"todo":"done"})} onDelete={()=>removeTask(t.id)} detailed/>):<EmptyState icon={ListTodo} title="Nothing in this view" text="Try another filter or add a new task."/>}</div>
           <p className="task-footnote"><Sparkles size={14}/> Tasks extracted from your notes stay linked to their original context.</p>
         </section>}
+        {calendarOpen&&<div className="calendar-backdrop" onClick={()=>setCalendarOpen(false)} aria-hidden="true"><div className="calendar-panel" onClick={e=>e.stopPropagation()}>
+          <div className="calendar-head"><button className="calendar-nav calendar-prev" onClick={prevMonth}><ArrowLeft size={14}/></button><div className="calendar-month">{monthLabel(calendarMonth)}</div><button className="calendar-nav calendar-next" onClick={nextMonth}><ArrowRight size={14}/></button></div>
+          <div className="calendar-week"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div>
+          <div className="calendar-grid">
+            {Array.from({length: firstDayOfMonth(calendarMonth)}).map((_,i)=><div key={i} className="calendar-day empty"/>)}
+            {Array.from({length: daysInMonth(calendarMonth)},(_,i)=>{const day=i+1;const date=new Date(calendarMonth.getFullYear(),calendarMonth.getMonth(),day);const dateStr=date.toISOString().slice(0,10);const dayTasks=tasksOnDate(dateStr);const today=isToday(date);const selected=selectedCalendarDate===dateStr;return <div key={day} className={`calendar-day ${today?"today":""} ${selected?"selected":""} ${dayTasks.length?"has-tasks":""}`} onClick={()=>selectDate(dateStr)}>{day}{dayTasks.length>0&&<span className="calendar-day-count">{dayTasks.length}</span>}</div>})}
+          </div>
+          <div className="calendar-foot">{selectedCalendarDate&&<><button className="calendar-btn calendar-add" onClick={()=>{setShowComposer(true);setCalendarOpen(false);}}>Add task for {new Date(selectedCalendarDate).toLocaleDateString("en",{weekday:"long",month:"long",day:"numeric"})}</button></>}</div>
+        </div></div>}
 
         {activeTab === "projects" && <section className="page-content">
           <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> EVERYTHING IN ITS PLACE</div><h1>Projects<span className="blue-period">.</span></h1><p className="subheading">A simple view of what’s moving and what needs you.</p></div><button className="primary-button" onClick={()=>setModal({type:"project",title:"New project"})}><Plus size={17}/> New project</button></div>
