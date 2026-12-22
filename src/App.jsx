@@ -120,6 +120,7 @@ export default function App() {
   const [imageBusy, setImageBusy] = useState(false);
   const [extractedImageText, setExtractedImageText] = useState("");
   const [editingNoteId, setEditingNoteId] = useState(null);
+  const [sessionOpen, setSessionOpen] = useState(false);
   const recognitionRef = useRef(null);
   const imageInputRef = useRef(null);
   const syncing = useRef(false);
@@ -401,6 +402,21 @@ export default function App() {
     { id: "projects", label: "Projects", icon: FolderKanban }
   ];
 
+  const sessionInitial = user ? (user.email?.slice(0, 1).toUpperCase() || "U") : "G";
+  const sessionLabel = user ? user.email : "Guest";
+  const sessionStatus = user ? "Signed in" : "Local workspace";
+  const sessionDropdown = sessionOpen ? (
+    <div className="session-dropdown">
+      <div className="session-row"><strong>{sessionLabel}</strong><span className="session-badge">{sessionStatus}</span></div>
+      <div className="session-divider"/>
+      {user ? (
+        <button className="session-btn" onClick={() => { handleSignOut(); setSessionOpen(false); }}>Sign out</button>
+      ) : (
+        <button className="session-btn" onClick={() => { setView("login"); setSessionOpen(false); }}>Sign in to sync</button>
+      )}
+    </div>
+  ) : null;
+
   if (view === "landing") {
     return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("workspace")} />;
   }
@@ -434,7 +450,7 @@ export default function App() {
         <header className="topbar">
           <button className="mobile-menu icon-button" onClick={()=>setShowMobileNav(!showMobileNav)}><Menu size={19}/></button>
           <div className="breadcrumb">Workspace <span>/</span> <b>{navItems.find(n=>n.id===activeTab)?.label || "Projects"}</b></div>
-          <div className="top-actions"><div className="status-pill"><span className={`status-dot ${aiLive?"live":""}`}/>{aiLive?"AI connected":"Smart mode"}</div><button className="icon-button notification" onClick={()=>setActiveTab("tasks")}><Bell size={18}/>{dueToday.length>0&&<i/>}</button><div className="top-avatar">BS</div></div>
+          <div className="top-actions"><div className="status-pill"><span className={`status-dot ${aiLive?"live":""}`}/>{aiLive?"AI connected":"Smart mode"}</div><button className="icon-button notification" onClick={()=>setActiveTab("tasks")}><Bell size={18}/>{dueToday.length>0&&<span className="notification-badge"/>}</button><div className="top-avatar" onClick={()=>setSessionOpen(!sessionOpen)}>{sessionInitial}</div>{sessionDropdown}</div>
         </header>
 
         {activeTab === "overview" && <section className="page-content">
