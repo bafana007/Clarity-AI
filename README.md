@@ -1,1 +1,79 @@
-# Clarity-AI
+# Clarity — AI-powered personal organiser
+
+Clarity turns unstructured notes into a short summary, key points and actionable tasks, then keeps those tasks together in one workspace.
+
+## Features
+
+- Paste meeting notes, voice-note transcripts, study notes or a brain dump.
+- Dictate notes directly in supported browsers, with live transcription into the note editor.
+- Generate a concise summary and key points.
+- Extract action items with an owner, due date, priority and project when the source text provides that information.
+- Keep tasks from every note in one list. Mark tasks complete, delete them, filter by due date/status and search.
+- Overview dashboard for due-today, overdue and completion stats.
+- Project pulse and notes library.
+- Automatically saves workspace data to browser `localStorage`.
+- Responsive dark-blue interface inspired by the supplied visual reference.
+
+## Run locally
+
+Requirements: Node.js 18+.
+
+```bash
+npm install
+npm run dev
+```
+
+Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
+
+The app works immediately in **local smart mode** using a lightweight browser-side extractor. For live AI-powered analysis, run the API server as well:
+
+```bash
+cp .env.example .env
+# Add your Gemini API key to .env
+npm run server
+```
+
+Then keep both the Vite dev server and API server running. Vite proxies `/api` requests to `http://localhost:4000`.
+
+### Enable Gemini AI
+
+1. Create an API key in Google AI Studio.
+2. Put it in `.env` as `GEMINI_API_KEY=...`.
+3. Restart `npm run server`.
+
+The key is read only by the Express server. Do not put it in a `VITE_` variable or commit your `.env` file.
+
+## Production build / deployment
+
+```bash
+npm run build
+npm start
+```
+
+The Express server serves the production `dist` folder and the `/api/analyze` endpoint on the same port. On Render, use:
+
+- Build command: `npm install && npm run build`
+- Start command: `npm start`
+- Environment variable: `GEMINI_API_KEY` (optional, but required for live Gemini analysis)
+
+Set the Render health check path to `/api/health`.
+
+## Data and privacy
+
+Notes and tasks are stored in the browser on the device where the app is used. They are not synced across devices and clearing browser storage will remove the saved workspace. If Gemini is configured, the text submitted for analysis is sent to Google's Gemini API through your server. Do not paste passwords, private credentials or other highly sensitive information.
+
+Voice dictation uses the browser's built-in speech recognition when available and may send audio to that browser's speech service for transcription. Microphone permission is required; unsupported browsers can still use typed or pasted notes.
+
+## Project structure
+
+```text
+clarity-ai-organizer/
+├── server.js
+├── index.html
+├── package.json
+├── vite.config.js
+└── src/
+    ├── App.jsx
+    ├── main.jsx
+    └── styles.css
+```

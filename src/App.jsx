@@ -1,0 +1,418 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Activity, ArrowDown, ArrowRight, AudioLines, Bell, CalendarDays, Check,
+  CheckCheck, ChevronDown, Circle, Clock3, Command, FileText, Filter,
+  FolderKanban, Inbox, Image, LayoutDashboard, ListTodo, Menu, Mic, MoreHorizontal,
+  Plus, Search, Send, Settings2, Sparkles, SquarePen, Target, Trash2,
+  TrendingUp, X, Zap
+} from "lucide-react";
+
+const STORAGE_KEY = "clarity-workspace-v1";
+const todayISO = () => new Date().toISOString().slice(0, 10);
+const dateLabel = (value) => {
+  if (!value) return "No date";
+  const d = new Date(value + "T12:00:00");
+  return d.toLocaleDateString("en", { day: "numeric", month: "short" });
+};
+const seed = {
+  notes: [
+    {
+      id: "n1", title: "Product launch sync", project: "Website refresh",
+      createdAt: new Date(Date.now() - 86400000).toISOString(),
+      summary: "The team aligned on the landing page refresh. The mobile layout needs another review before the Friday handoff, and the final copy is still outstanding.",
+      keyPoints: ["Mobile layout needs a final review", "Final homepage copy is outstanding", "Handoff is planned for Friday"],
+      content: "Review mobile landing page before Friday handoff. Thando to send final homepage copy by Thursday. We should keep the launch checklist updated.",
+    },
+    {
+      id: "n2", title: "Study plan — databases", project: "Studies",
+      createdAt: new Date(Date.now() - 2 * 86400000).toISOString(),
+      summary: "Prepare for the database assessment by revising normalization and practising SQL queries. A focused study session is planned for the weekend.",
+      keyPoints: ["Revise normalization", "Practise SQL joins and queries", "Complete the practice questions"],
+      content: "Revise 1NF to BCNF and practise SQL joins. I need to finish the practice questions this weekend.",
+    }
+  ],
+  tasks: [
+    { id: "t1", title: "Review the mobile landing page", owner: "You", dueDate: todayISO(), priority: "high", project: "Website refresh", status: "todo", noteId: "n1" },
+    { id: "t2", title: "Send final homepage copy", owner: "Thando", dueDate: todayISO(), priority: "medium", project: "Website refresh", status: "todo", noteId: "n1" },
+    { id: "t3", title: "Revise database normalization", owner: "You", dueDate: null, priority: "medium", project: "Studies", status: "todo", noteId: "n2" },
+    { id: "t4", title: "Complete SQL practice questions", owner: "You", dueDate: null, priority: "low", project: "Studies", status: "done", noteId: "n2" }
+  ]
+};
+
+function loadData() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved?.notes && saved?.tasks) return saved;
+  } catch {}
+  return seed;
+}
+function localAnalysis(text, project) {
+  const lines = text.split(/\n|(?<=[.!?])\s+/).map(s => s.trim()).filter(Boolean);
+  const actionWords = /\b(need to|must|please|will|should|remember to|follow up|send|finish|complete|review|prepare|book|confirm|update|submit|create|check|schedule|deliver|share|call|email|fix|build|revise|practise|practice)\b/i;
+  const dateMatch = (s) => {
+    const iso = s.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+    if (iso) return iso[1];
+    const day = s.match(/\b(today|tomorrow)\b/i);
+    if (day) {
+      const d = new Date(); if (day[1].toLowerCase() === "tomorrow") d.setDate(d.getDate()+1);
+      return d.toISOString().slice(0,10);
+    }
+    const weekday = s.match(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i);
+    if (weekday) {
+      const map = {sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6};
+      const d = new Date(); let diff = (map[weekday[1].toLowerCase()] - d.getDay() + 7) % 7; if (!diff) diff = 7;
+      d.setDate(d.getDate()+diff); return d.toISOString().slice(0,10);
+    }
+    return null;
+  };
+  const actions = lines.filter(s => actionWords.test(s)).slice(0, 10).map(s => {
+    const owner = s.match(/\b([A-Z][a-z]{2,})\s+(?:to|will|must|should)\b/);
+    const rawTitle = s.replace(/^(we need to|i need to|i should|we should|please|remember to)\s*/i, "").replace(/[.!?]+$/, "").trim();
+    const actionTitle = owner
+      ? rawTitle.replace(new RegExp(`^${owner[1]}\\s+(?:to|will|must|should)\\s+`, "i"), "")
+      : rawTitle;
+    const title = actionTitle.replace(/^([a-z])/, (_, letter) => letter.toUpperCase());
+    return {
+      title,
+      owner: owner?.[1] || "Unassigned",
+      dueDate: dateMatch(s),
+      priority: /\b(urgent|asap|today|critical|important|high priority)\b/i.test(s) ? "high" : /\b(later|when possible|low priority)\b/i.test(s) ? "low" : "medium",
+      project
+    };
+  });
+  const cleaned = lines.filter(s => !actionWords.test(s));
+  const summarySource = cleaned.length
+    ? cleaned.slice(0, 2).join(" ")
+    : actions.length
+      ? `The main task is to ${actions[0].title.charAt(0).toLowerCase()}${actions[0].title.slice(1)}`
+      : lines.slice(0, 2).join(" ");
+  const summary = summarySource.replace(/^\s*([a-z])/, (_, letter) => letter.toUpperCase()).replace(/[.!?]*$/, ".") || "Your note has been saved. Add more detail to generate a stronger summary.";
+  return { title: actions[0]?.title || lines[0]?.replace(/[.!?]+$/, "").slice(0, 48) || "Untitled note", summary, keyPoints: lines.slice(0, 3), actions };
+}
+
+export default function App() {
+  const [data, setData] = useState(loadData);
+  const [activeTab, setActiveTab] = useState("overview");
+  const [noteText, setNoteText] = useState("");
+  const [project, setProject] = useState("General");
+  const [filter, setFilter] = useState("all");
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [latest, setLatest] = useState(null);
+  const [showComposer, setShowComposer] = useState(false);
+  const [showMobileNav, setShowMobileNav] = useState(false);
+  const [aiLive, setAiLive] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
+  const [isListening, setIsListening] = useState(false);
+  const [voiceInterim, setVoiceInterim] = useState("");
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [imageBusy, setImageBusy] = useState(false);
+  const [extractedImageText, setExtractedImageText] = useState("");
+  const recognitionRef = useRef(null);
+  const imageInputRef = useRef(null);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }, [data]);
+  useEffect(() => {
+    fetch("/api/health").then(r => r.json()).then(v => setAiLive(v.aiConfigured)).catch(() => setAiLive(false));
+  }, []);
+  useEffect(() => {
+    setSpeechSupported(Boolean(window.SpeechRecognition || window.webkitSpeechRecognition));
+  }, []);
+  useEffect(() => {
+    if ((!showComposer || activeTab !== "notes") && recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+  }, [activeTab, showComposer]);
+  useEffect(() => () => {
+    if (recognitionRef.current) {
+      recognitionRef.current.onend = null;
+      recognitionRef.current.stop();
+      recognitionRef.current = null;
+    }
+  }, []);
+
+  const tasks = data.tasks;
+  const openTasks = tasks.filter(t => t.status !== "done");
+  const doneTasks = tasks.filter(t => t.status === "done");
+  const overdue = openTasks.filter(t => t.dueDate && t.dueDate < todayISO());
+  const dueToday = openTasks.filter(t => t.dueDate === todayISO());
+  const projects = [...new Set([...data.notes.map(n => n.project), ...tasks.map(t => t.project)].filter(Boolean))];
+  const visibleTasks = useMemo(() => tasks.filter(t => {
+    const matchesFilter = filter === "all" || (filter === "todo" && t.status !== "done") || (filter === "done" && t.status === "done") || (filter === "today" && t.dueDate === todayISO() && t.status !== "done");
+    const matchesQuery = `${t.title} ${t.owner} ${t.project}`.toLowerCase().includes(query.toLowerCase());
+    return matchesFilter && matchesQuery;
+  }), [tasks, filter, query]);
+
+  function updateTask(id, patch) {
+    setData(prev => ({ ...prev, tasks: prev.tasks.map(t => t.id === id ? { ...t, ...patch } : t) }));
+  }
+  function removeTask(id) {
+    setData(prev => ({ ...prev, tasks: prev.tasks.filter(t => t.id !== id) }));
+  }
+  function toggleVoiceInput() {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+      return;
+    }
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+      setNotice("Voice input is not supported by this browser. You can still type or paste your note.");
+      return;
+    }
+    const recognition = new Recognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.onstart = () => {
+      setIsListening(true);
+      setVoiceInterim("");
+      setNotice("Listening. Your browser's speech service transcribes audio. Tap Stop recording when you're done.");
+    };
+    recognition.onresult = event => {
+      let finalTranscript = "";
+      let interimTranscript = "";
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const transcript = event.results[index][0].transcript;
+        if (event.results[index].isFinal) finalTranscript += transcript;
+        else interimTranscript += transcript;
+      }
+      if (finalTranscript.trim()) {
+        setNoteText(current => `${current}${current && !/\s$/.test(current) ? " " : ""}${finalTranscript.trim()}`);
+      }
+      setVoiceInterim(interimTranscript.trim());
+    };
+    recognition.onerror = event => {
+      const message = event.error === "not-allowed" || event.error === "service-not-allowed"
+        ? "Microphone access was denied. Allow microphone access in your browser settings and try again."
+        : event.error === "no-speech"
+          ? "No speech was detected. Try again when you're ready."
+          : event.error === "network"
+            ? "Voice recognition needs a network connection. Check your connection and try again."
+            : `Voice recognition stopped (${event.error}). Please try again.`;
+      setNotice(message);
+      setIsListening(false);
+      setVoiceInterim("");
+      recognitionRef.current = null;
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) {
+        setIsListening(false);
+        setVoiceInterim("");
+        recognitionRef.current = null;
+        setNotice("Voice dictation finished. You can edit your note or continue.");
+      }
+    };
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch (error) {
+      recognitionRef.current = null;
+      setIsListening(false);
+      setNotice(`Could not start voice recognition: ${error.message}`);
+    }
+  }
+  function handleImageChange(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setNotice("Please upload an image file (PNG, JPG, WebP or HEIC).");
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      setNotice("Image is too large. Please use an image under 12 MB.");
+      return;
+    }
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setNotice("");
+  }
+  function removeImage() {
+    setImageFile(null);
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+    setImagePreview("");
+    setExtractedImageText("");
+    setNotice("");
+  }
+  async function extractImageText() {
+    if (!imageFile) return;
+    setImageBusy(true); setNotice("");
+    try {
+      const response = await fetch("/api/analyze-image?project=" + encodeURIComponent(project), {
+        method: "POST", headers: { "Content-Type": imageFile.type }, body: imageFile
+      });
+      if (response.ok) {
+        const result = await response.json();
+        const extracted = result.extractedText || "";
+        setExtractedImageText(extracted);
+        setNoteText(extracted);
+        setNotice(result.summary ? "Text extracted from image — tap “Make sense of this” to summarise and turn it into actions." : "Text extracted from image.");
+      } else {
+        const err = await response.json().catch(() => ({}));
+        if (response.status !== 503) throw new Error(err.error || "Image extraction failed");
+        setNotice("Live image extraction is unavailable. You can still type or paste a note.");
+      }
+    } catch (err) {
+      setNotice("Image extraction failed. Try a clearer image or type the note instead.");
+    } finally {
+      setImageBusy(false);
+    }
+  }
+  async function analyseNote(e) {
+    e?.preventDefault();
+    if (!noteText.trim()) return;
+    setBusy(true); setNotice(""); setLatest(null);
+    let result;
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: noteText, project })
+      });
+      if (response.ok) result = await response.json();
+      else {
+        const err = await response.json().catch(() => ({}));
+        if (response.status !== 503) throw new Error(err.error || "Analysis failed");
+        result = localAnalysis(noteText, project);
+        setNotice("Local smart analysis used. Add a Gemini API key to enable live AI summaries.");
+      }
+    } catch (err) {
+      result = localAnalysis(noteText, project);
+      setNotice("Using local smart analysis because the AI service is unavailable.");
+    }
+    const note = {
+      id: crypto.randomUUID(), title: result.title || "New note", project,
+      createdAt: new Date().toISOString(), summary: result.summary || "",
+      keyPoints: result.keyPoints || [], content: noteText
+    };
+    const newTasks = (result.actions || []).map(a => ({
+      id: crypto.randomUUID(), title: a.title, owner: a.owner || "Unassigned",
+      dueDate: a.dueDate || null, priority: ["high","medium","low"].includes(a.priority) ? a.priority : "medium",
+      project: a.project || project, status: "todo", noteId: note.id
+    }));
+    setData(prev => ({ notes: [note, ...prev.notes], tasks: [...newTasks, ...prev.tasks] }));
+    setLatest({ note, tasks: newTasks });
+    setNoteText("");
+    setBusy(false);
+  }
+
+  const navItems = [
+    { id: "overview", label: "Overview", icon: LayoutDashboard },
+    { id: "tasks", label: "My tasks", icon: ListTodo, count: openTasks.length },
+    { id: "notes", label: "Notes library", icon: FileText },
+    { id: "projects", label: "Projects", icon: FolderKanban }
+  ];
+
+  return (
+    <div className="app-shell">
+      <div className="ambient ambient-one" /><div className="ambient ambient-two" />
+      {showMobileNav && <button className="mobile-nav-backdrop" aria-label="Close navigation" onClick={() => setShowMobileNav(false)} />}
+      <aside className={`sidebar ${showMobileNav ? "sidebar-open" : ""}`}>
+        <div className="brand"><div className="brand-mark"><Sparkles size={19}/></div><span>clarity<span className="brand-dot">.</span></span></div>
+        <div className="workspace-switch"><div className="workspace-avatar">B</div><div><strong>Personal workspace</strong><small>Free plan</small></div><ChevronDown size={15}/></div>
+        <div className="nav-label">WORKSPACE</div>
+        <nav>{navItems.map(item => <button key={item.id} className={`nav-item ${activeTab===item.id?"active":""}`} onClick={()=>{setActiveTab(item.id);setShowMobileNav(false)}}><item.icon size={18}/><span>{item.label}</span>{item.count!==undefined&&<em>{item.count}</em>}</button>)}</nav>
+        <div className="nav-label project-label">YOUR PROJECTS <button onClick={()=>setActiveTab("projects")}><Plus size={14}/></button></div>
+        <div className="project-list">{projects.slice(0,5).map((p,i)=><button key={p} onClick={()=>{setActiveTab("projects");setQuery(p)}}><span className={`project-dot dot-${i%4}`}/>{p}</button>)}</div>
+        <div className="sidebar-bottom">
+          <div className="upgrade-card"><div className="upgrade-icon"><Zap size={16}/></div><strong>Make space for focus.</strong><p>Let Clarity turn the noise into your next move.</p><button onClick={()=>{setActiveTab("notes");setShowComposer(true)}}>Try note assistant <ArrowRight size={14}/></button></div>
+          <button className="nav-item settings" onClick={()=>setNotice("Your workspace is saved automatically on this device.")}><Settings2 size={18}/>Settings</button>
+          <div className="profile"><div className="profile-avatar">BS</div><div><strong>Your workspace</strong><small>Personal account</small></div><MoreHorizontal size={18}/></div>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <button className="mobile-menu icon-button" onClick={()=>setShowMobileNav(!showMobileNav)}><Menu size={19}/></button>
+          <div className="breadcrumb">Workspace <span>/</span> <b>{navItems.find(n=>n.id===activeTab)?.label || "Projects"}</b></div>
+          <div className="top-actions"><div className="status-pill"><span className={`status-dot ${aiLive?"live":""}`}/>{aiLive?"AI connected":"Smart mode"}</div><button className="icon-button notification" onClick={()=>setActiveTab("tasks")}><Bell size={18}/>{dueToday.length>0&&<i/>}</button><div className="top-avatar">BS</div></div>
+        </header>
+
+        {activeTab === "overview" && <section className="page-content">
+          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> TUESDAY, YOUR SPACE IS READY</div><h1>Good morning<span className="blue-period">.</span></h1><p className="subheading">A clearer mind starts with a clearer plan.</p></div><button className="primary-button" onClick={()=>{setActiveTab("notes");setShowComposer(true)}}><Plus size={17}/> New note <span className="shortcut">⌘ N</span></button></div>
+          <div className="stat-grid">
+            <Stat icon={ListTodo} label="Open tasks" value={openTasks.length} meta={`${doneTasks.length} completed so far`} tone="blue"/>
+            <Stat icon={CalendarDays} label="Due today" value={dueToday.length} meta={dueToday.length?"Keep these moving":"Nothing urgent today"} tone="cyan"/>
+            <Stat icon={Activity} label="Overdue" value={overdue.length} meta={overdue.length?"Needs your attention":"You're all caught up"} tone="violet"/>
+            <Stat icon={Target} label="Completion" value={`${tasks.length?Math.round(doneTasks.length/tasks.length*100):0}%`} meta="Across all your tasks" tone="green"/>
+          </div>
+          <div className="content-grid">
+            <div className="main-column">
+              <div className="section-heading"><div><h2>Today’s focus</h2><p>The next few things worth your attention.</p></div><button className="text-button" onClick={()=>setActiveTab("tasks")}>View all tasks <ArrowRight size={15}/></button></div>
+              <div className="focus-card">
+                {openTasks.filter(t=>t.dueDate===todayISO() || t.priority==="high").slice(0,4).length ? openTasks.filter(t=>t.dueDate===todayISO() || t.priority==="high").slice(0,4).map(t=><TaskRow key={t.id} task={t} onToggle={()=>updateTask(t.id,{status:t.status==="done"?"todo":"done"})} onDelete={()=>removeTask(t.id)}/>) : <EmptyState icon={CheckCheck} title="You're in a good place" text="No urgent tasks. Capture a note or enjoy the breathing room."/>}
+                <button className="add-task-row" onClick={()=>{setActiveTab("tasks");setNotice("Use the Add task button to create a task.")}}><Plus size={16}/> Add a task</button>
+              </div>
+              <div className="section-heading notes-heading"><div><h2>Recent notes</h2><p>Your thoughts, now easier to find.</p></div><button className="text-button" onClick={()=>setActiveTab("notes")}>All notes <ArrowRight size={15}/></button></div>
+              <div className="recent-notes">{data.notes.slice(0,2).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length}/>)}</div>
+            </div>
+            <aside className="right-column">
+              <div className="assistant-card">
+                <div className="assistant-top"><div className="assistant-orb"><Sparkles size={19}/></div><span>CLARITY AI</span><span className="online-dot"/></div>
+                <h3>Turn a brain dump<br/>into a clear next step.</h3>
+                <p>Paste a transcript, meeting notes or a messy thought. I’ll find the signal.</p>
+                <button className="assistant-button" onClick={()=>{setActiveTab("notes");setShowComposer(true)}}><Sparkles size={16}/> Organise my notes <ArrowRight size={15}/></button>
+                <div className="assistant-foot"><span><Check size={13}/> Summaries</span><span><Check size={13}/> Action items</span></div>
+              </div>
+              <div className="mini-panel">
+                <div className="mini-panel-head"><h3>Project pulse</h3><button onClick={()=>setActiveTab("projects")}><ArrowRight size={15}/></button></div>
+                {projects.slice(0,3).map((p,i)=>{const count=openTasks.filter(t=>t.project===p).length;return <div className="pulse-row" key={p}><div className={`pulse-icon pulse-${i%3}`}><FolderKanban size={15}/></div><div className="pulse-info"><strong>{p}</strong><small>{count} open {count===1?"task":"tasks"}</small></div><span className="pulse-count">{count}</span></div>})}
+                {!projects.length&&<p className="muted-small">Projects appear here when you add notes.</p>}
+              </div>
+              <div className="quote-card"><div className="quote-spark"><Sparkles size={15}/></div><p>“You don’t have to remember everything. You just need a place you trust.”</p><span>A LITTLE CLARITY FOR TODAY</span></div>
+            </aside>
+          </div>
+        </section>}
+
+        {activeTab === "notes" && <section className="page-content">
+          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> YOUR SECOND BRAIN</div><h1>Notes, made useful<span className="blue-period">.</span></h1><p className="subheading">Drop in the messy version. Leave with a plan.</p></div><button className="primary-button" onClick={()=>setShowComposer(true)}><Plus size={17}/> New note</button></div>
+          {showComposer && <div className="composer-card">
+            <div className="composer-header"><div><div className="composer-title"><div className="composer-icon"><AudioLines size={18}/></div><div><h2>Note assistant</h2><p>Paste anything. Clarity will pull out what matters.</p></div></div></div><button className="icon-button" onClick={()=>setShowComposer(false)}><X size={18}/></button></div>
+            <form onSubmit={analyseNote}><textarea aria-label="Note content" value={noteText} onChange={e=>setNoteText(e.target.value)} placeholder={"Paste meeting notes, a voice transcript, study notes or a brain dump...\n\nExample: We need to ship the new homepage. Thando will send the final copy by Friday. I should review the mobile layout tomorrow."} />
+              {isListening&&<div className="voice-transcript" role="status" aria-live="polite"><span className="voice-pulse"/>{voiceInterim||"Listening for speech..."}</div>}
+              <div className="composer-controls"><label className="project-select"><FolderKanban size={15}/><select value={project} onChange={e=>setProject(e.target.value)}>{[...new Set(["General",...projects])].map(p=><option key={p}>{p}</option>)}</select><ChevronDown size={14}/></label>{speechSupported?<button type="button" className={`voice-button ${isListening?"recording":""}`} onClick={toggleVoiceInput} aria-pressed={isListening} aria-label={isListening?"Stop voice dictation":"Start voice dictation"} disabled={busy}>{isListening?<AudioLines size={16}/>:<Mic size={16}/>}<span>{isListening?"Stop recording":"Dictate note"}</span></button>:<span className="voice-unavailable" title="Try a browser that supports speech recognition">Voice input unavailable</span>}<span className="privacy-note"><Check size={13}/> Saved privately in this browser</span><button className="primary-button analyze-button" disabled={busy||!noteText.trim()}>{busy?<><span className="spinner"/> Thinking...</>:<><Sparkles size={16}/> Make sense of this <ArrowRight size={15}/></>}</button></div>
+            </form>
+            {notice&&<div className="notice"><Activity size={14}/>{notice}</div>}
+            {latest&&<div className="analysis-result"><div className="result-top"><div className="result-check"><Check size={16}/></div><div><strong>Note organised</strong><small>{latest.tasks.length} action {latest.tasks.length===1?"item":"items"} found and added to your task list</small></div></div><h3 className="result-main-task">{latest.note.title}</h3><p className="result-summary">{latest.note.summary}</p>{latest.tasks.length>0&&<div className="result-actions">{latest.tasks.map(t=><div key={t.id}><CheckCheck size={14}/><span>{t.title}</span><small>{t.owner} · {dateLabel(t.dueDate)}</small></div>)}</div>}</div>}
+          </div>}
+          <div className="library-toolbar"><div className="search-box"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search your notes..."/></div><span className="result-count">{data.notes.length} notes</span></div>
+          <div className="notes-library">{data.notes.filter(n=>`${n.title} ${n.project} ${n.summary}`.toLowerCase().includes(query.toLowerCase())).map(n=><NoteCard key={n.id} note={n} taskCount={tasks.filter(t=>t.noteId===n.id).length} expanded onDelete={()=>setData(p=>({...p,notes:p.notes.filter(x=>x.id!==n.id),tasks:p.tasks.filter(t=>t.noteId!==n.id)}))}/>)}</div>
+          {!data.notes.length&&<EmptyState icon={Inbox} title="Your notes library is empty" text="Add a note and let Clarity turn it into something actionable."/>}
+        </section>}
+
+        {activeTab === "tasks" && <section className="page-content">
+          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> ONE LIST. LESS MENTAL LOAD.</div><h1>Your action list<span className="blue-period">.</span></h1><p className="subheading">Every next step, gathered from all your notes.</p></div><button className="primary-button" onClick={()=>{const title=prompt("What needs to get done?");if(title?.trim())setData(p=>({...p,tasks:[{id:crypto.randomUUID(),title:title.trim(),owner:"You",dueDate:null,priority:"medium",project:"General",status:"todo"},...p.tasks]}))}}><Plus size={17}/> Add task</button></div>
+          <div className="task-toolbar"><div className="filter-tabs">{[["all","All tasks"],["todo","To do"],["today","Due today"],["done","Completed"]].map(([id,label])=><button key={id} className={filter===id?"selected":""} onClick={()=>setFilter(id)}>{label}{id==="todo"&&<span>{openTasks.length}</span>}</button>)}</div><div className="search-box task-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a task..."/></div></div>
+          <div className="task-list-card">{visibleTasks.length?visibleTasks.map(t=><TaskRow key={t.id} task={t} onToggle={()=>updateTask(t.id,{status:t.status==="done"?"todo":"done"})} onDelete={()=>removeTask(t.id)} detailed/>):<EmptyState icon={ListTodo} title="Nothing in this view" text="Try another filter or add a new task."/>}</div>
+          <p className="task-footnote"><Sparkles size={14}/> Tasks extracted from your notes stay linked to their original context.</p>
+        </section>}
+
+        {activeTab === "projects" && <section className="page-content">
+          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> EVERYTHING IN ITS PLACE</div><h1>Projects<span className="blue-period">.</span></h1><p className="subheading">A simple view of what’s moving and what needs you.</p></div><button className="primary-button" onClick={()=>{const p=prompt("Name your project");if(p?.trim()){setProject(p.trim());setActiveTab("notes");setShowComposer(true)}}}><Plus size={17}/> New project</button></div>
+          <div className="project-grid">{projects.map((p,i)=>{const pt=tasks.filter(t=>t.project===p);const complete=pt.filter(t=>t.status==="done").length;return <div className="project-card" key={p}><div className={`project-card-icon dot-bg-${i%4}`}><FolderKanban size={20}/></div><div className="project-card-top"><span>{pt.length} tasks</span><MoreHorizontal size={18}/></div><h3>{p}</h3><p>{data.notes.filter(n=>n.project===p).length} notes connected</p><div className="progress-track"><span style={{width:`${pt.length?complete/pt.length*100:0}%`}}/></div><div className="progress-caption"><span>{complete} completed</span><span>{pt.length-complete} remaining</span></div></div>})}</div>
+          {!projects.length&&<EmptyState icon={FolderKanban} title="Start with a project" text="Create a project while adding your next note."/>}
+        </section>}
+        <footer className="footer"><span>CLARITY WORKSPACE</span><span>Less noise. More meaningful progress.</span></footer>
+      </main>
+    </div>
+  );
+}
+
+function Stat({icon:Icon,label,value,meta,tone}) { return <div className="stat-card"><div className={`stat-icon ${tone}`}><Icon size={18}/></div><div className="stat-label">{label}</div><div className="stat-value">{value}</div><div className="stat-meta">{meta}</div></div> }
+
+function TaskRow({task,onToggle,onDelete,detailed=false}) {
+  return <div className={`task-row ${task.status==="done"?"task-done":""} ${detailed?"task-detailed":""}`}>
+    <button className={`task-check ${task.status==="done"?"checked":""}`} onClick={onToggle} aria-label="Toggle task">{task.status==="done"?<Check size={13}/>:<span/>}</button>
+    <div className="task-main"><strong>{task.title}</strong>{detailed&&<div className="task-subline"><span><FolderKanban size={12}/>{task.project}</span><span><span className="owner-dot"/>{task.owner}</span></div>}</div>
+    <span className={`priority priority-${task.priority}`}>{task.priority}</span>
+    <span className={`task-date ${task.dueDate&&task.dueDate<todayISO()&&task.status!=="done"?"late":""}`}><CalendarDays size={13}/>{dateLabel(task.dueDate)}</span>
+    <button className="task-more" onClick={onDelete} aria-label="Delete task"><Trash2 size={15}/></button>
+  </div>
+}
+
+function NoteCard({note,taskCount,expanded=false,onDelete}) {
+  return <article className={`note-card ${expanded?"note-expanded":""}`}><div className="note-card-top"><div className="note-type-icon"><FileText size={17}/></div><span className="note-project">{note.project}</span><span className="note-date">{dateLabel(note.createdAt?.slice(0,10))}</span>{onDelete&&<button className="task-more" onClick={onDelete} aria-label="Delete note"><Trash2 size={15}/></button>}</div><h3>{note.title}</h3><p>{note.summary}</p>{expanded&&note.keyPoints?.length>0&&<div className="key-points">{note.keyPoints.slice(0,3).map((k,i)=><span key={i}><span/> {k}</span>)}</div>}<div className="note-card-bottom"><span><ListTodo size={13}/>{taskCount} action {taskCount===1?"item":"items"}</span><span className="note-open">Saved to library <Check size={13}/></span></div></article>
+}
+function EmptyState({icon:Icon,title,text}) { return <div className="empty-state"><div><Icon size={21}/></div><strong>{title}</strong><p>{text}</p></div> }
