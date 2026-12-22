@@ -6,8 +6,8 @@ import Landing from "./Landing.jsx";
 import Login from "./Login.jsx";
 import {
   Activity, ArrowDown, ArrowLeft, ArrowRight, AudioLines, Bell, Calendar, CalendarDays, Check,
-  CheckCheck, ChevronDown, Circle, Clock3, Command, FileText, Filter,
-  FolderKanban, Inbox, Image, LayoutDashboard, ListTodo, Menu, Mic, MoreHorizontal,
+  CheckCheck, ChevronDown, Circle, Clock3, Command, FileText, Filter, FolderKanban, Inbox, Image,
+  LayoutDashboard, ListTodo, Menu, Mic, MoreHorizontal,
   Plus, Search, Send, Settings2, Sparkles, SquarePen, Target, Trash2,
   TrendingUp, X, Zap
 } from "lucide-react";
@@ -123,6 +123,10 @@ export default function App() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const recognitionRef = useRef(null);
   const imageInputRef = useRef(null);
+  const textareaRef = useRef(null);
+  const [formatBold, setFormatBold] = useState(false);
+  const [formatItalic, setFormatItalic] = useState(false);
+  const [formatBullet, setFormatBullet] = useState(false);
   const syncing = useRef(false);
 
   useEffect(() => {
@@ -334,6 +338,41 @@ export default function App() {
     setNoteTitle("");
     setNoteText("");
     setNotice("");
+  }
+  function insertAtCursor(text) {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const val = ta.value;
+    ta.value = val.slice(0, start) + text + val.slice(end);
+    ta.selectionStart = ta.selectionEnd = start + text.length;
+    setNoteText(ta.value);
+  }
+  function toggleBold() {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const selected = ta.value.slice(start, end);
+    insertAtCursor(selected ? `**${selected}**` : "**bold text**");
+    setFormatBold(!formatBold);
+  }
+  function toggleItalic() {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    const selected = ta.value.slice(start, end);
+    insertAtCursor(selected ? `*${selected}*` : "*italic text*");
+    setFormatItalic(!formatItalic);
+  }
+  function addBullet() {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const lines = ta.value.split("\n").map(l => (l.trim() ? "• " + l : l)).join("\n");
+    setNoteText(lines);
+    setFormatBullet(!formatBullet);
   }
   function saveNoteEdit() {
     const title = noteTitle.trim();
@@ -577,7 +616,8 @@ export default function App() {
             <div className="composer-header"><div><div className="composer-title"><div className="composer-icon"><AudioLines size={18}/></div><div><h2>Note assistant</h2><p>Paste anything. Clarity will pull out what matters.</p></div></div></div><button className="icon-button" onClick={()=>setShowComposer(false)}><X size={18}/></button></div>
             <form onSubmit={analyseNote}>
               {imagePreview && <div className="image-preview"><img src={imagePreview} alt="Uploaded image"/><span className="image-name">{imageFile.name}</span><button className="image-remove" onClick={removeImage} aria-label="Remove image"><X size={13}/></button></div>}
-              <textarea aria-label="Note content" value={noteText} onChange={e=>setNoteText(e.target.value)} placeholder={"Paste meeting notes, a voice transcript, study notes or a brain dump...\n\nExample: We need to ship the new homepage. Thando will send the final copy by Friday. I should review the mobile layout tomorrow."} />
+              <div className="format-toolbar"><button className={`format-btn ${formatBold?"active":""}`} onClick={toggleBold} aria-label="Bold">B</button><button className={`format-btn ${formatItalic?"active":""}`} onClick={toggleItalic} aria-label="Italic">I</button><button className="format-btn" onClick={()=>insertAtCursor("\n• ")} aria-label="Bullet list">•</button><button className="format-btn" onClick={()=>insertAtCursor("\n1. ")} aria-label="Numbered list">1.</button><button className="format-btn" onClick={addBullet} aria-label="Convert to bullets">¶</button></div>
+              <textarea ref={textareaRef} aria-label="Note content" value={noteText} onChange={e=>setNoteText(e.target.value)} placeholder={"Paste meeting notes, a voice transcript, study notes or a brain dump...\n\nExample: We need to ship the new homepage. Thando will send the final copy by Friday. I should review the mobile layout tomorrow."} />
               {isListening&&<div className="voice-transcript" role="status" aria-live="polite"><span className="voice-pulse"/>{voiceInterim||"Listening for speech..."}</div>}
               <div className="composer-controls"><label className="project-select"><FolderKanban size={15}/><select value={project} onChange={e=>setProject(e.target.value)}>{[...new Set(["General",...projects])].map(p=><option key={p}>{p}</option>)}</select><ChevronDown size={14}/></label>{speechSupported?<button type="button" className={`voice-button ${isListening?"recording":""}`} onClick={toggleVoiceInput} aria-pressed={isListening} aria-label={isListening?"Stop voice dictation":"Start voice dictation"} disabled={busy}>{isListening?<AudioLines size={16}/>:<Mic size={16}/>}<span>{isListening?"Stop recording":"Dictate note"}</span></button>:<span className="voice-unavailable" title="Try a browser that supports speech recognition">Voice input unavailable</span>}<button type="button" className="image-button" onClick={()=>imageInputRef.current.click()} disabled={busy||imageBusy} aria-label="Add image to note"><Image size={15}/> Add image</button><input ref={imageInputRef} type="file" accept="image/*" style={{ display: "none" }} onChange={handleImageChange} />{imageFile&&<button type="button" className="extract-button" disabled={imageBusy} onClick={extractImageText} aria-label="Extract text from image">{imageBusy?<><span className="spinner"/> Extracting...</>:<><Image size={15}/> Extract text from image</>}</button>}<span className="privacy-note"><Check size={13}/> Saved privately in this browser</span><button className="primary-button analyze-button" disabled={busy||!noteText.trim()}>{busy?<><span className="spinner"/> Thinking...</>:<><Sparkles size={16}/> Make sense of this <ArrowRight size={15}/></>}</button></div>
             </form>
