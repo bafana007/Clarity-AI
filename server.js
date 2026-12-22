@@ -25,14 +25,15 @@ app.post("/api/analyze", async (req, res) => {
   const prompt = `You are Clarity, a precise personal productivity assistant. Analyse the note below.
 Return ONLY valid JSON with this exact shape:
 {
-  "title": "the single most important main task, written as a clear action",
+  "title": "the single most important main task, written as a short clear action (max 2 lines)",
   "summary": "2-3 concise, grammatically correct complete sentences that explain the note",
   "keyPoints": ["short point", "short point"],
   "actions": [
-    {"title":"clear action beginning with a verb","owner":"person's name or Unassigned","dueDate":"YYYY-MM-DD or null","priority":"high|medium|low","project":"${String(project || "General").replace(/"/g, "'")}"}
+    {"title":"clear short action beginning with a verb, max 2 lines","owner":"person's name or Unassigned","dueDate":"YYYY-MM-DD or null","priority":"high|medium|low","project":"${String(project || "General").replace(/"/g, "'")}"}
   ]
 }
 Rules:
+- Keep every task title short — one line, max two lines. Never use full paragraphs as task titles.
 - Extract only actions that are explicitly requested, promised, or clearly implied by the note. Do not invent tasks.
 - Put the main task first in the actions array and use its action title for the title field. If there are no actions, use a short descriptive title instead.
 - Write the summary in natural, correct grammar with complete sentences, correct capitalization, and punctuation. Do not use fragments, awkward phrasing, or repeat the title verbatim.

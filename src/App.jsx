@@ -19,6 +19,14 @@ const dateLabel = (value) => {
   const d = new Date(value + "T12:00:00");
   return d.toLocaleDateString("en", { day: "numeric", month: "short" });
 };
+const shortenTitle = (title) => {
+  if (!title) return "";
+  const t = title.trim().replace(/\s+/g, " ");
+  if (t.length <= 65) return t;
+  const cut = t.slice(0, 65);
+  const lastSpace = cut.lastIndexOf(" ");
+  return lastSpace > 20 ? cut.slice(0, lastSpace) + "…" : cut.slice(0, 62) + "…";
+};
 const seed = {
   notes: [
     {
@@ -76,7 +84,7 @@ function localAnalysis(text, project) {
     const actionTitle = owner
       ? rawTitle.replace(new RegExp(`^${owner[1]}\\s+(?:to|will|must|should)\\s+`, "i"), "")
       : rawTitle;
-    const title = actionTitle.replace(/^([a-z])/, (_, letter) => letter.toUpperCase());
+    const title = shortenTitle(actionTitle.replace(/^([a-z])/, (_, letter) => letter.toUpperCase()));
     return {
       title,
       owner: owner?.[1] || "Unassigned",
@@ -92,7 +100,7 @@ function localAnalysis(text, project) {
       ? `The main task is to ${actions[0].title.charAt(0).toLowerCase()}${actions[0].title.slice(1)}`
       : lines.slice(0, 2).join(" ");
   const summary = summarySource.replace(/^\s*([a-z])/, (_, letter) => letter.toUpperCase()).replace(/[.!?]*$/, ".") || "Your note has been saved. Add more detail to generate a stronger summary.";
-  return { title: actions[0]?.title || lines[0]?.replace(/[.!?]+$/, "").slice(0, 48) || "Untitled note", summary, keyPoints: lines.slice(0, 3), actions };
+  return { title: shortenTitle(actions[0]?.title || lines[0]?.replace(/[.!?]+$/, "").slice(0, 48)) || "Untitled note", summary, keyPoints: lines.slice(0, 3), actions };
 }
 
 export default function App() {
@@ -361,29 +369,29 @@ export default function App() {
       setNotice("Using local smart analysis because the AI service is unavailable.");
     }
     const note = {
-      id: crypto.randomUUID(), title: result.title || "New note", project,
+      id: crypto.randomUUID(), title: shortenTitle(result.title) || "New note", project,
       createdAt: new Date().toISOString(), summary: result.summary || "",
       keyPoints: result.keyPoints || [], content: noteText
     };
     const newTasks = (result.actions || []).map(a => ({
-      id: crypto.randomUUID(), title: a.title, owner: a.owner || "Unassigned",
+      id: crypto.randomUUID(), title: shortenTitle(a.title), owner: a.owner || "Unassigned",
       dueDate: a.dueDate || null, priority: ["high","medium","low"].includes(a.priority) ? a.priority : "medium",
       project: a.project || project, status: "todo", noteId: note.id
     }));
     if (editingNoteId) {
       const editTasks = (result.actions || []).map(a => ({
-        id: crypto.randomUUID(), title: a.title, owner: a.owner || "Unassigned",
+        id: crypto.randomUUID(), title: shortenTitle(a.title), owner: a.owner || "Unassigned",
         dueDate: a.dueDate || null, priority: ["high","medium","low"].includes(a.priority) ? a.priority : "medium",
         project: a.project || project, status: "todo", noteId: editingNoteId
       }));
       setData(prev => {
         const notes = prev.notes.map(n => n.id === editingNoteId ? {
-          ...n, title: result.title || n.title, project, summary: result.summary || "", keyPoints: result.keyPoints || [], content: noteText, updatedAt: new Date().toISOString()
+          ...n, title: shortenTitle(result.title) || n.title, project, summary: result.summary || "", keyPoints: result.keyPoints || [], content: noteText, updatedAt: new Date().toISOString()
         } : n);
         const tasks = [...prev.tasks.filter(t => t.noteId !== editingNoteId), ...editTasks];
         return { notes, tasks };
       });
-      setLatest({ note: { id: editingNoteId, title: result.title || "", project, summary: result.summary || "", keyPoints: result.keyPoints || [], content: noteText }, tasks: editTasks });
+      setLatest({ note: { id: editingNoteId, title: shortenTitle(result.title) || "", project, summary: result.summary || "", keyPoints: result.keyPoints || [], content: noteText }, tasks: editTasks });
       setEditingNoteId(null);
       setNoteText("");
       setBusy(false);
