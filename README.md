@@ -5,6 +5,7 @@ Clarity turns unstructured notes into a short summary, key points and actionable
 ## Features
 
 - Paste meeting notes, voice-note transcripts, study notes or a brain dump.
+- Upload an image (PNG, JPG, WebP, HEIC) and extract text from handwritten notes, screenshots, scanned documents, diagrams and tables, then summarise the extracted information.
 - Dictate notes directly in supported browsers, with live transcription into the note editor.
 - Generate a concise summary and key points.
 - Extract action items with an owner, due date, priority and project when the source text provides that information.
@@ -60,7 +61,7 @@ Set the Render health check path to `/api/health`.
 
 ## Data and privacy
 
-Notes and tasks are stored in the browser on the device where the app is used. They are not synced across devices and clearing browser storage will remove the saved workspace. If Gemini is configured, the text submitted for analysis is sent to Google's Gemini API through your server. Do not paste passwords, private credentials or other highly sensitive information.
+Notes and tasks are stored in the browser on the device where the app is used. They are not synced across devices and clearing browser storage will remove the saved workspace. If Gemini is configured, the text submitted for analysis is sent to Google's Gemini API through your server. Images uploaded for text extraction are likewise sent to Gemini through your server. Do not paste passwords, private credentials or other highly sensitive information.
 
 Voice dictation uses the browser's built-in speech recognition when available and may send audio to that browser's speech service for transcription. Microphone permission is required; unsupported browsers can still use typed or pasted notes.
 
