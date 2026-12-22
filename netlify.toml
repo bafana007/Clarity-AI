@@ -1,6 +1,7 @@
 [build]
   command = "npm run build"
   publish = "dist"
+  functions = "netlify/functions"
 
 [[redirects]]
   from = "/api/health"
@@ -15,6 +16,11 @@
 [[redirects]]
   from = "/api/analyze-image"
   to = "/.netlify/functions/analyze-image"
+  status = 200
+
+[[redirects]]
+  from = "/api/extract"
+  to = "/.netlify/functions/extract"
   status = 200
 
 [[redirects]]

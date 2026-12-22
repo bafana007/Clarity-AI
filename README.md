@@ -71,6 +71,18 @@ The Express server serves the production `dist` folder and the `/api/analyze` en
 
 Set the Render health check path to `/api/health`.
 
+## Deploy to Netlify
+
+1. Link this repo to a Netlify site (or connect it if already linked).
+2. In Netlify, go to **Site settings → Build & deploy → Environment → Environment variables** and add:
+   - `GEMINI_API_KEY` — your Gemini API key (required for live AI analysis; server-side only)
+   - `GEMINI_MODEL` — optional, defaults to `gemini-3.5-flash-lite`
+3. Netlify builds with `npm run build`, publishes `dist/`, and runs functions from `netlify/functions/`.
+4. The `netlify.toml` redirects `/api/extract` (and `/api/analyze`, `/api/analyze-image`, `/api/health`) to the corresponding Netlify Function.
+5. Trigger a new deploy.
+
+No API key is stored in the repo; `.env` is gitignored and never committed.
+
 ## Data and privacy
 
 Signed-in workspace data is synced to the configured Firebase Realtime Database under the user’s UID and cached in browser storage under that account. The Realtime Database rules must be applied as described above; do not deploy with public read/write rules. If Gemini is configured, text submitted for analysis is sent to Google's Gemini API through your server. Images uploaded for text extraction are likewise sent to Gemini through your server. Do not paste passwords, private credentials or other highly sensitive information.
