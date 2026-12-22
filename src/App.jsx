@@ -112,8 +112,9 @@ function localAnalysis(text, project) {
 }
 
 export default function App() {
-  const [data, setData] = useState(loadData);
+  const [data, setData] = useState(seed);
   const [user, setUser] = useState(null);
+  const [workspaceUid, setWorkspaceUid] = useState(null);
   const [view, setView] = useState("landing");
   const [activeTab, setActiveTab] = useState("overview");
   const [noteText, setNoteText] = useState("");
@@ -145,46 +146,49 @@ export default function App() {
   const syncing = useRef(false);
 
   useEffect(() => {
-    let mounted = true;
-    const unsub = onAuthStateChanged(auth, async u => {
-      if (!mounted) return;
+    const unsub = onAuthStateChanged(auth, u => {
       setUser(u);
-      if (u) {
-        const saved = localStorage.getItem(`${STORAGE_KEY}:${u.uid}`);
-        if (saved) {
-          try { setData(JSON.parse(saved)); } catch {}
-        }
-        const workspaceRef = ref(db, "users/" + u.uid + "/workspace");
-        const onSub = onValue(workspaceRef, snap => {
-          if (!mounted || syncing.current) return;
-          const val = snap.val();
-          if (val) {
-            syncing.current = true;
-            setData({ notes: val.notes || seed.notes, tasks: val.tasks || seed.tasks });
-            syncing.current = false;
-          }
-        });
-        return () => onSub();
-      }
+      setWorkspaceUid(null);
+      setData(u ? loadData(u.uid) : seed);
+      setNotice("");
     });
-    return () => { mounted = false; unsub(); };
+    return unsub;
   }, []);
 
   useEffect(() => {
-    let mounted = true;
-    const unsub = onAuthStateChanged(auth, u => {
-      if (!mounted || !u) return;
-      const workspaceRef = ref(db, "users/" + u.uid + "/workspace");
-      const handle = () => {
-        if (!mounted || syncing.current) return;
-        localStorage.setItem(`${STORAGE_KEY}:${u.uid}`, JSON.stringify(data));
-        set(workspaceRef, data).catch(() => {});
-      };
-      const sub = setInterval(handle, 5000);
-      return () => clearInterval(sub);
+    if (!user) return undefined;
+    const uid = user.uid;
+    let active = true;
+    const workspaceRef = ref(db, `users/${uid}/workspace`);
+    const unsubscribe = onValue(workspaceRef, snapshot => {
+      if (!active) return;
+      const workspace = snapshot.val();
+      if (workspace && Array.isArray(workspace.notes) && Array.isArray(workspace.tasks)) {
+        setData({ notes: workspace.notes, tasks: workspace.tasks });
+      } else {
+        setData(loadData(uid));
+      }
+      setWorkspaceUid(uid);
+    }, error => {
+      if (!active) return;
+      setNotice(`Cloud sync is unavailable: ${error.message}`);
+      setWorkspaceUid(uid);
     });
-    return () => { mounted = false; unsub(); };
-  }, [data]);
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || workspaceUid !== user.uid) return;
+    const workspaceRef = ref(db, `users/${user.uid}/workspace`);
+    const serialized = JSON.stringify(data);
+    localStorage.setItem(`${STORAGE_KEY}:${user.uid}`, serialized);
+    set(workspaceRef, data).catch(error => {
+      setNotice(`Could not sync your workspace: ${error.message}`);
+    });
+  }, [data, user, workspaceUid]);
 
   useEffect(() => {
     fetch("/api/health").then(r => r.json()).then(v => setAiLive(v.aiConfigured)).catch(() => setAiLive(false));

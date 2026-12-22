@@ -34,7 +34,7 @@ Before starting the app, configure Firebase as described below. Then open the Vi
 2. Enable **Authentication → Sign-in method → Email/Password**.
 3. Create a **Realtime Database** for the project.
 4. Copy `.env.example` to `.env` and fill in the Firebase web app settings (`VITE_FIREBASE_*`). These browser-visible Firebase settings are not secrets; access control must be enforced by Firebase rules.
-5. Apply the rules in [`database.rules.json`](./database.rules.json) in the Realtime Database Rules tab. They restrict reads and writes to the authenticated user’s own `users/<uid>` path.
+5. In **Realtime Database → Rules**, replace any existing rules (especially test-mode/public rules) with the contents of [`database.rules.json`](./database.rules.json), then publish them. The rules deny access by default and allow an authenticated user to read or write only their own `users/<uid>` path. The file in this repository does not change the live Firebase rules until you publish it in the console.
 
 The Gemini API key belongs only in `.env` as `GEMINI_API_KEY`; never put it in a `VITE_` variable or commit `.env`.
 
