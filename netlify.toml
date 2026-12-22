@@ -3,6 +3,21 @@
   publish = "dist"
 
 [[redirects]]
+  from = "/api/health"
+  to = "/.netlify/functions/health"
+  status = 200
+
+[[redirects]]
+  from = "/api/analyze"
+  to = "/.netlify/functions/analyze"
+  status = 200
+
+[[redirects]]
+  from = "/api/analyze-image"
+  to = "/.netlify/functions/analyze-image"
+  status = 200
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
