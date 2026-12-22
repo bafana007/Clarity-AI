@@ -2,6 +2,8 @@
 
 Clarity turns unstructured notes into a short summary, key points and actionable tasks, then keeps those tasks together in one workspace.
 
+The app opens on a public landing page with a demo-only login screen. Account authentication is not implemented; use either workspace preview button to enter the local organizer. The demo login form does not submit or verify credentials.
+
 ## Features
 
 - Paste meeting notes, voice-note transcripts, study notes or a brain dump.

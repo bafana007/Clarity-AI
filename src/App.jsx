@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { auth, db } from "./firebase.js";
+import { onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
+import { ref, onValue, set } from "firebase/database";
+import LoginLanding from "./LoginLanding.jsx";
 import {
   Activity, ArrowDown, ArrowRight, AudioLines, Bell, CalendarDays, Check,
   CheckCheck, ChevronDown, Circle, Clock3, Command, FileText, Filter,
@@ -92,6 +96,8 @@ function localAnalysis(text, project) {
 
 export default function App() {
   const [data, setData] = useState(loadData);
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("overview");
   const [noteText, setNoteText] = useState("");
   const [project, setProject] = useState("General");
@@ -114,6 +120,35 @@ export default function App() {
   const [extractedImageText, setExtractedImageText] = useState("");
   const recognitionRef = useRef(null);
   const imageInputRef = useRef(null);
+  const syncing = useRef(false);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, u => {
+      setUser(u);
+      setLoading(false);
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const workspaceRef = ref(db, "users/" + user.uid + "/workspace");
+    const unsub = onValue(workspaceRef, snap => {
+      const val = snap.val();
+      if (val && !syncing.current) {
+        syncing.current = true;
+        setData({ notes: val.notes || seed.notes, tasks: val.tasks || seed.tasks });
+        syncing.current = false;
+      }
+    });
+    return unsub;
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || syncing.current) return;
+    const workspaceRef = ref(db, "users/" + user.uid + "/workspace");
+    set(workspaceRef, data);
+  }, [data, user]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -327,6 +362,17 @@ export default function App() {
     { id: "projects", label: "Projects", icon: FolderKanban }
   ];
 
+  if (loading) {
+    return null;
+  }
+  if (!user) {
+    return <LoginLanding onAuthenticated={() => {}} />;
+  }
+
+  function handleSignOut() {
+    firebaseSignOut(auth).catch(() => setNotice("Could not sign out. Try again."));
+  }
+
   return (
     <div className="app-shell">
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
@@ -341,7 +387,7 @@ export default function App() {
         <div className="sidebar-bottom">
           <div className="upgrade-card"><div className="upgrade-icon"><Zap size={16}/></div><strong>Make space for focus.</strong><p>Let Clarity turn the noise into your next move.</p><button onClick={()=>{setActiveTab("notes");setShowComposer(true)}}>Try note assistant <ArrowRight size={14}/></button></div>
           <button className="nav-item settings" onClick={()=>setNotice("Your workspace is saved automatically on this device.")}><Settings2 size={18}/>Settings</button>
-          <div className="profile"><div className="profile-avatar">BS</div><div><strong>Your workspace</strong><small>Personal account</small></div><MoreHorizontal size={18}/></div>
+          <div className="profile"><div className="profile-avatar">{user?.email?.slice(0,1).toUpperCase()||"U"}</div><div><strong>{user?.email?.split("@")[0]||"Your workspace"}</strong><small>Signed in to Clarity</small></div><button className="nav-item settings" onClick={handleSignOut}><Settings2 size={16}/> <span style={{fontSize:"10px"}}>Sign out</span></button></div>
         </div>
       </aside>
 
