@@ -3,7 +3,7 @@ import { Check, Eye, EyeOff, Lock, Mail, Sparkles } from "lucide-react";
 import { auth } from "./firebase.js";
 import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
 
-export function LoginCard() {
+export function LoginCard({ onAuthenticated }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,6 +21,7 @@ export function LoginCard() {
       } else {
         await createUserWithEmailAndPassword(auth, email, password);
       }
+      onAuthenticated();
     } catch (authError) {
       const messages = {
         "auth/wrong-password": "Invalid email or password.",
@@ -102,7 +103,7 @@ export function LoginCard() {
   );
 }
 
-export default function Login() {
+export default function Login({ onAuthenticated }) {
   return (
     <main className="public-site">
       <header className="public-nav">
@@ -118,7 +119,7 @@ export default function Login() {
           <p>Your notes, next steps, and plans belong in one calm place. Sign in to pick up where your best thinking happens.</p>
           <div className="login-story-note"><Sparkles size={17}/><span>Less noise. More meaningful progress.</span></div>
         </div>
-        <LoginCard/>
+        <LoginCard onAuthenticated={onAuthenticated}/>
       </section>
       <footer className="public-footer"><span>CLARITY</span><span>Less noise. More meaningful progress.</span></footer>
     </main>

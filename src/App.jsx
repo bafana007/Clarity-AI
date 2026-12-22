@@ -462,13 +462,13 @@ export default function App() {
   ) : null;
 
   if (view === "landing") {
-    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} />;
+    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} onAuthenticated={() => setView("workspace")} />;
   }
   if (view === "login") {
-    return <Login />;
+    return <Login onAuthenticated={() => setView("workspace")} />;
   }
   if (!user) {
-    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("login")} />;
+    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("login")} onAuthenticated={() => setView("workspace")} />;
   }
 
   function handleSignOut() {

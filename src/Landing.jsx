@@ -2,7 +2,7 @@ import React from "react";
 import { ArrowRight, AudioLines, CalendarDays, Check, CheckCheck, ListTodo, Plus, Sparkles, Target } from "lucide-react";
 import { LoginCard } from "./Login.jsx";
 
-export default function Landing({ onLogin, onEnterWorkspace }) {
+export default function Landing({ onLogin, onEnterWorkspace, onAuthenticated }) {
   return (
     <main className="public-site">
       <header className="public-nav">
@@ -46,7 +46,7 @@ export default function Landing({ onLogin, onEnterWorkspace }) {
         </div>
         </div>
         <aside id="landing-login" className="landing-login-side" aria-label="Sign in or create an account">
-          <LoginCard/>
+          <LoginCard onAuthenticated={onAuthenticated}/>
         </aside>
       </section>
 
