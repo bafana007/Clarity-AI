@@ -123,3 +123,20 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .image-button:hover,.extract-button:hover{border-color:#7165ff;color:#fff}
 .extract-button{background:linear-gradient(115deg,#6477ff,#4c60f5);color:#fff;border:transparent}
 .extract-button:disabled{opacity:.6;cursor:not-allowed}
+.modal-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(2,6,24,.55);backdrop-filter:blur(8px);padding:24px}
+.modal{width:min(420px,92vw);max-width:420px;border-radius:14px;background:linear-gradient(145deg,rgba(26,37,88,.94),rgba(16,25,66,.96));border:1px solid rgba(173,190,255,.2);box-shadow:0 20px 50px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08);animation:modalFade .18s ease-out}
+.modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 12px;border-bottom:1px solid rgba(173,190,255,.12)}
+.modal-head div{font:700 13px Manrope;color:#f4f5ff;letter-spacing:-.3px}
+.modal-close{background:none;border:0;color:#8494d1;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;cursor:pointer}
+.modal-close:hover{background:rgba(255,255,255,.06);color:#fff}
+.modal-body{padding:14px 18px 12px}
+.modal-label{display:block;font-size:9px;color:#8494d1;letter-spacing:1.2px;margin-bottom:8px;text-transform:uppercase}
+.modal-input{width:100%;background:#0f1632;border:1px solid rgba(173,190,255,.18);color:#e8edff;border-radius:9px;padding:10px 12px;font:inherit;font-size:11px;outline:none}
+.modal-input:focus{border-color:#7165ff;box-shadow:0 0 0 3px rgba(113,101,255,.12)}
+.modal-foot{display:flex;justify-content:flex-end;gap:9px;padding:12px 18px 16px;border-top:1px solid rgba(173,190,255,.12)}
+.modal-btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:8px;padding:8px 14px;font-size:10px;font-weight:700;cursor:pointer}
+.modal-cancel{background:transparent;color:#8494d1}
+.modal-cancel:hover{color:#fff;background:rgba(255,255,255,.06)}
+.modal-confirm{background:linear-gradient(115deg,#6477ff,#4c60f5);color:#fff}
+.modal-confirm:hover{filter:brightness(1.09)}
+.modal-confirm:disabled{opacity:.55;cursor:not-allowed}

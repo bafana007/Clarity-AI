@@ -157,3 +157,50 @@ body {
   .voice-button { min-height: 44px; }
   .voice-unavailable { font-size: 9px; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .spinner { animation-duration: 1.2s; }
+}
+
+.ambient { display: none; }
+.sidebar, .topbar, .stat-card, .focus-card, .mini-panel, .note-card,
+.task-list-card, .composer-card, .project-card, .assistant-card, .quote-card,
+.mobile-nav-backdrop {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.stat-card, .note-card, .project-card, .focus-card, .mini-panel, .task-list-card,
+.composer-card, .assistant-card, .quote-card {
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .18);
+}
+
+.brand-mark, .nav-item.active, .upgrade-icon, .assistant-orb, .task-check.checked,
+.primary-button, .assistant-button, .primary-button:hover, .assistant-button:hover,
+.voice-button.recording, .voice-pulse {
+  box-shadow: none;
+}
+
+.stat-card, .note-card, .project-card, .nav-item, .project-list button, .icon-button,
+.task-more, .task-check, .filter-tabs button, .text-button, .voice-button,
+.primary-button, .assistant-button {
+  transition-duration: .12s;
+}
+
+.stat-card:hover, .note-card:hover, .project-card:hover,
+.primary-button:hover, .assistant-button:hover {
+  transform: none;
+}
+
+.stat-card:hover, .note-card:hover, .project-card:hover {
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .2);
+}
+
+.voice-pulse {
+  animation: none;
+  opacity: 1;
+}
+
+@media(prefers-reduced-motion:reduce) {
+  .spinner { animation: none; border-top-color: transparent; }
+}

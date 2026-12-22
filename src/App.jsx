@@ -102,6 +102,8 @@ export default function App() {
   const [latest, setLatest] = useState(null);
   const [showComposer, setShowComposer] = useState(false);
   const [showMobileNav, setShowMobileNav] = useState(false);
+  const [modal, setModal] = useState(null);
+  const [modalValue, setModalValue] = useState("");
   const [aiLive, setAiLive] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
   const [isListening, setIsListening] = useState(false);
@@ -236,6 +238,26 @@ export default function App() {
     setImagePreview("");
     setExtractedImageText("");
     setNotice("");
+  }
+  function openModal(type) {
+    setModalValue("");
+    setModal({type, title: type === "task" ? "Add task" : "New project"});
+  }
+  function closeModal() {
+    setModal(null);
+    setModalValue("");
+  }
+  function confirmModal() {
+    const value = modalValue.trim();
+    if (!value) return;
+    if (modal.type === "task") {
+      setData(prev => ({ ...prev, tasks: [{ id: crypto.randomUUID(), title: value, owner: "You", dueDate: null, priority: "medium", project: "General", status: "todo" }, ...prev.tasks] }));
+    } else if (modal.type === "project") {
+      setProject(value);
+      setActiveTab("notes");
+      setShowComposer(true);
+    }
+    closeModal();
   }
   async function extractImageText() {
     if (!imageFile) return;
@@ -385,19 +407,24 @@ export default function App() {
         </section>}
 
         {activeTab === "tasks" && <section className="page-content">
-          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> ONE LIST. LESS MENTAL LOAD.</div><h1>Your action list<span className="blue-period">.</span></h1><p className="subheading">Every next step, gathered from all your notes.</p></div><button className="primary-button" onClick={()=>{const title=prompt("What needs to get done?");if(title?.trim())setData(p=>({...p,tasks:[{id:crypto.randomUUID(),title:title.trim(),owner:"You",dueDate:null,priority:"medium",project:"General",status:"todo"},...p.tasks]}))}}><Plus size={17}/> Add task</button></div>
+          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> ONE LIST. LESS MENTAL LOAD.</div><h1>Your action list<span className="blue-period">.</span></h1><p className="subheading">Every next step, gathered from all your notes.</p></div><button className="primary-button" onClick={()=>setModal({type:"task",title:"Add task"})}><Plus size={17}/> Add task</button></div>
           <div className="task-toolbar"><div className="filter-tabs">{[["all","All tasks"],["todo","To do"],["today","Due today"],["done","Completed"]].map(([id,label])=><button key={id} className={filter===id?"selected":""} onClick={()=>setFilter(id)}>{label}{id==="todo"&&<span>{openTasks.length}</span>}</button>)}</div><div className="search-box task-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a task..."/></div></div>
           <div className="task-list-card">{visibleTasks.length?visibleTasks.map(t=><TaskRow key={t.id} task={t} onToggle={()=>updateTask(t.id,{status:t.status==="done"?"todo":"done"})} onDelete={()=>removeTask(t.id)} detailed/>):<EmptyState icon={ListTodo} title="Nothing in this view" text="Try another filter or add a new task."/>}</div>
           <p className="task-footnote"><Sparkles size={14}/> Tasks extracted from your notes stay linked to their original context.</p>
         </section>}
 
         {activeTab === "projects" && <section className="page-content">
-          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> EVERYTHING IN ITS PLACE</div><h1>Projects<span className="blue-period">.</span></h1><p className="subheading">A simple view of what’s moving and what needs you.</p></div><button className="primary-button" onClick={()=>{const p=prompt("Name your project");if(p?.trim()){setProject(p.trim());setActiveTab("notes");setShowComposer(true)}}}><Plus size={17}/> New project</button></div>
+          <div className="welcome-row"><div><div className="eyebrow"><span className="eyebrow-line"/> EVERYTHING IN ITS PLACE</div><h1>Projects<span className="blue-period">.</span></h1><p className="subheading">A simple view of what’s moving and what needs you.</p></div><button className="primary-button" onClick={()=>setModal({type:"project",title:"New project"})}><Plus size={17}/> New project</button></div>
           <div className="project-grid">{projects.map((p,i)=>{const pt=tasks.filter(t=>t.project===p);const complete=pt.filter(t=>t.status==="done").length;return <div className="project-card" key={p}><div className={`project-card-icon dot-bg-${i%4}`}><FolderKanban size={20}/></div><div className="project-card-top"><span>{pt.length} tasks</span><MoreHorizontal size={18}/></div><h3>{p}</h3><p>{data.notes.filter(n=>n.project===p).length} notes connected</p><div className="progress-track"><span style={{width:`${pt.length?complete/pt.length*100:0}%`}}/></div><div className="progress-caption"><span>{complete} completed</span><span>{pt.length-complete} remaining</span></div></div>})}</div>
           {!projects.length&&<EmptyState icon={FolderKanban} title="Start with a project" text="Create a project while adding your next note."/>}
         </section>}
         <footer className="footer"><span>CLARITY WORKSPACE</span><span>Less noise. More meaningful progress.</span></footer>
       </main>
+      {modal&&<div className="modal-backdrop" onClick={closeModal} aria-hidden="true"><div className="modal" onClick={e=>e.stopPropagation()}>
+        <div className="modal-head">{modal.title}<button className="modal-close" onClick={closeModal} aria-label="Close"><X size={16}/></button></div>
+        <div className="modal-body"><label className="modal-label">{modal.type==="task"?"What needs to get done?":"Name your project"}</label><input className="modal-input" autoFocus value={modalValue} onChange={e=>setModalValue(e.target.value)} placeholder={modal.type==="task"?"e.g. Review the mobile landing page":"e.g. Website redesign"} /></div>
+        <div className="modal-foot"><button className="modal-btn modal-cancel" onClick={closeModal}>Cancel</button><button className="modal-btn modal-confirm" onClick={confirmModal} disabled={!modalValue.trim()}>{modal.type==="task"?"Add task":"Create project"}</button></div>
+      </div></div>}
     </div>
   );
 }
