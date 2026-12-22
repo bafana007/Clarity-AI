@@ -2,7 +2,7 @@ import React from "react";
 import { ArrowRight, AudioLines, CalendarDays, Check, CheckCheck, ListTodo, Plus, Sparkles, Target } from "lucide-react";
 import { LoginCard } from "./Login.jsx";
 
-export default function Landing({ onLogin }) {
+export default function Landing({ onLogin, onEnterWorkspace }) {
   return (
     <main className="public-site">
       <header className="public-nav">
@@ -28,8 +28,8 @@ export default function Landing({ onLogin }) {
           <h1>A little more<br/>clarity. <em>A lot more</em><br/><strong>you.</strong></h1>
           <p>Turn scattered thoughts into a plan you can actually follow. Capture your notes, find the important bits, and move forward with confidence.</p>
           <div className="landing-actions">
-            <button className="landing-primary" onClick={onLogin}>Open your workspace <ArrowRight size={17}/></button>
-            <button className="landing-secondary" onClick={onLogin}>Log in</button>
+            <button className="landing-primary" onClick={onEnterWorkspace}>Enter your workspace <ArrowRight size={17}/></button>
+            <button className="landing-secondary" onClick={onLogin}>Log in to sync</button>
           </div>
           <div className="landing-proof"><span><Check size={14}/> Private to your account</span><span><Check size={14}/> Sync across devices</span></div>
         </div>
@@ -59,7 +59,7 @@ export default function Landing({ onLogin }) {
         </div>
       </section>
 
-      <section className="landing-bottom-cta"><div><Sparkles size={19}/><span>Ready for a little more clarity?</span></div><button onClick={onLogin}>Open your workspace <ArrowRight size={16}/></button></section>
+      <section className="landing-bottom-cta"><div><Sparkles size={19}/><span>Ready for a little more clarity?</span></div><button onClick={onEnterWorkspace}>Open your workspace <ArrowRight size={16}/></button></section>
       <footer className="public-footer"><span>CLARITY WORKSPACE</span><span>Less noise. More meaningful progress.</span></footer>
     </main>
   );

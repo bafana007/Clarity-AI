@@ -96,11 +96,9 @@ function localAnalysis(text, project) {
 }
 
 export default function App() {
-  const [data, setData] = useState(seed);
+  const [data, setData] = useState(loadData);
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [cloudReady, setCloudReady] = useState(false);
-  const [view, setView] = useState("landing");
+  const [view, setView] = useState("workspace");
   const [activeTab, setActiveTab] = useState("overview");
   const [noteText, setNoteText] = useState("");
   const [project, setProject] = useState("General");
@@ -126,44 +124,46 @@ export default function App() {
   const syncing = useRef(false);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, u => {
-      setData(u ? loadData(u.uid) : seed);
-      setCloudReady(false);
+    let mounted = true;
+    const unsub = onAuthStateChanged(auth, async u => {
+      if (!mounted) return;
       setUser(u);
-      setLoading(false);
+      if (u) {
+        const saved = localStorage.getItem(`${STORAGE_KEY}:${u.uid}`);
+        if (saved) {
+          try { setData(JSON.parse(saved)); } catch {}
+        }
+        const workspaceRef = ref(db, "users/" + u.uid + "/workspace");
+        const onSub = onValue(workspaceRef, snap => {
+          if (!mounted || syncing.current) return;
+          const val = snap.val();
+          if (val) {
+            syncing.current = true;
+            setData({ notes: val.notes || seed.notes, tasks: val.tasks || seed.tasks });
+            syncing.current = false;
+          }
+        });
+        return () => onSub();
+      }
     });
-    return unsub;
+    return () => { mounted = false; unsub(); };
   }, []);
 
   useEffect(() => {
-    if (!user) {
-      setCloudReady(false);
-      return;
-    }
-    const workspaceRef = ref(db, "users/" + user.uid + "/workspace");
-    const unsub = onValue(workspaceRef, snap => {
-      const val = snap.val();
-      if (val && !syncing.current) {
-        syncing.current = true;
-        setData({ notes: val.notes || seed.notes, tasks: val.tasks || seed.tasks });
-        syncing.current = false;
-      }
-      setCloudReady(true);
-    }, error => {
-      setNotice(`Cloud sync is unavailable: ${error.message}`);
-      setCloudReady(true);
+    let mounted = true;
+    const unsub = onAuthStateChanged(auth, u => {
+      if (!mounted || !u) return;
+      const workspaceRef = ref(db, "users/" + u.uid + "/workspace");
+      const handle = () => {
+        if (!mounted || syncing.current) return;
+        localStorage.setItem(`${STORAGE_KEY}:${u.uid}`, JSON.stringify(data));
+        set(workspaceRef, data).catch(() => {});
+      };
+      const sub = setInterval(handle, 5000);
+      return () => clearInterval(sub);
     });
-    return unsub;
-  }, [user]);
-
-  useEffect(() => {
-    if (!user || !cloudReady || syncing.current) return;
-    const workspaceRef = ref(db, "users/" + user.uid + "/workspace");
-    localStorage.setItem(`${STORAGE_KEY}:${user.uid}`, JSON.stringify(data));
-    set(workspaceRef, data).catch(error => {
-      setNotice(`Could not sync your workspace: ${error.message}`);
-    });
-  }, [data, user, cloudReady]);
+    return () => { mounted = false; unsub(); };
+  }, [data]);
 
   useEffect(() => {
     fetch("/api/health").then(r => r.json()).then(v => setAiLive(v.aiConfigured)).catch(() => setAiLive(false));
@@ -374,14 +374,11 @@ export default function App() {
     { id: "projects", label: "Projects", icon: FolderKanban }
   ];
 
-  if (loading) {
-    return null;
+  if (view === "landing") {
+    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("workspace")} />;
   }
-  if (!user) {
-    if (view === "login") {
-      return <Login />;
-    }
-    return <Landing onLogin={() => setView("login")} />;
+  if (view === "login") {
+    return <Login onAuthenticated={() => setView("workspace")} />;
   }
 
   function handleSignOut() {
@@ -402,7 +399,7 @@ export default function App() {
         <div className="sidebar-bottom">
           <div className="upgrade-card"><div className="upgrade-icon"><Zap size={16}/></div><strong>Make space for focus.</strong><p>Let Clarity turn the noise into your next move.</p><button onClick={()=>{setActiveTab("notes");setShowComposer(true)}}>Try note assistant <ArrowRight size={14}/></button></div>
           <button className="nav-item settings" onClick={()=>setNotice("Your workspace is saved automatically on this device.")}><Settings2 size={18}/>Settings</button>
-          <div className="profile"><div className="profile-avatar">{user?.email?.slice(0,1).toUpperCase()||"U"}</div><div><strong>{user?.email?.split("@")[0]||"Your workspace"}</strong><small>Signed in to Clarity</small></div><button className="nav-item settings" onClick={handleSignOut}><Settings2 size={16}/> <span style={{fontSize:"10px"}}>Sign out</span></button></div>
+          <div className="profile"><div className="profile-avatar">{user?.email?.slice(0,1).toUpperCase()||"U"}</div><div><strong>{user?.email?.split("@")[0]||"Your workspace"}</strong><small>{user?`Signed in to Clarity`:"Local workspace"}</small></div>{user?<button className="nav-item settings" onClick={handleSignOut}><Settings2 size={16}/> <span style={{fontSize:"10px"}}>Sign out</span></button>:<button className="nav-item settings" onClick={()=>setView("login")}><Settings2 size={16}/> <span style={{fontSize:"10px"}}>Sign in to sync</span></button>}</div>
         </div>
       </aside>
 

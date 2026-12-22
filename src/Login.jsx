@@ -21,6 +21,7 @@ export function LoginCard() {
       } else {
         await createUserWithEmailAndPassword(auth, email, password);
       }
+      if (onAuthenticated) onAuthenticated();
     } catch (authError) {
       setError(
         authError.code === "auth/wrong-password" ||
@@ -98,7 +99,7 @@ export function LoginCard() {
   );
 }
 
-export default function Login() {
+export default function Login({ onAuthenticated }) {
   return (
     <main className="public-site">
       <header className="public-nav">
