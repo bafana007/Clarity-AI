@@ -150,6 +150,7 @@ export default function App() {
       setUser(u);
       setWorkspaceUid(null);
       setData(u ? loadData(u.uid) : seed);
+      if (u) setView("workspace");
       setNotice("");
     });
     return unsub;
@@ -461,13 +462,13 @@ export default function App() {
   ) : null;
 
   if (view === "landing") {
-    return <Landing onLogin={() => setView("login")} onAuthenticated={() => setView("workspace")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} />;
+    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => user ? setView("workspace") : setView("login")} />;
   }
   if (view === "login") {
-    return <Login onAuthenticated={() => setView("workspace")} />;
+    return <Login />;
   }
   if (!user) {
-    return <Landing onLogin={() => setView("login")} onAuthenticated={() => setView("workspace")} onEnterWorkspace={() => setView("login")} />;
+    return <Landing onLogin={() => setView("login")} onEnterWorkspace={() => setView("login")} />;
   }
 
   function handleSignOut() {
